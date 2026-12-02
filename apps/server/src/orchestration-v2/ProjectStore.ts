@@ -81,6 +81,7 @@ export class ProjectStoreV2 extends Context.Service<
     ) => Effect.Effect<Option.Option<ProjectRow>, ProjectStoreV2Error>;
     readonly list: (options?: {
       readonly projectIds?: ReadonlyArray<ProjectId>;
+      readonly workspaceRoots?: ReadonlyArray<string>;
       readonly includeDeleted?: boolean;
     }) => Effect.Effect<ReadonlyArray<ProjectRow>, ProjectStoreV2Error>;
     /** Workspace roots match by exact string; callers normalize before asking. */
@@ -92,6 +93,7 @@ export class ProjectStoreV2 extends Context.Service<
     ) => Effect.Effect<Option.Option<OrchestrationProjectShell>, ProjectStoreV2Error>;
     readonly listShells: (options?: {
       readonly projectIds?: ReadonlyArray<ProjectId>;
+      readonly workspaceRoots?: ReadonlyArray<string>;
     }) => Effect.Effect<ReadonlyArray<OrchestrationProjectShell>, ProjectStoreV2Error>;
   }
 >()("t3/orchestration-v2/ProjectStore/ProjectStoreV2") {}
@@ -106,6 +108,7 @@ export const make = Effect.gen(function* () {
       projectId: Schema.optional(ProjectId),
       projectIds: Schema.optional(Schema.Array(ProjectId)),
       workspaceRoot: Schema.optional(Schema.String),
+      workspaceRoots: Schema.optional(Schema.Array(Schema.String)),
       includeDeleted: Schema.Boolean,
     }),
     Result: ProjectDbRow,
@@ -131,6 +134,9 @@ export const make = Effect.gen(function* () {
         ...(request.workspaceRoot === undefined
           ? []
           : [sql`workspace_root = ${request.workspaceRoot}`]),
+        ...(request.workspaceRoots === undefined
+          ? []
+          : [sql.in("workspace_root", request.workspaceRoots)]),
       ])}
       ORDER BY created_at ASC, project_id ASC
     `,
@@ -200,6 +206,7 @@ export const make = Effect.gen(function* () {
   const list: ProjectStoreV2["Service"]["list"] = (options) =>
     selectRows({
       ...(options?.projectIds === undefined ? {} : { projectIds: options.projectIds }),
+      ...(options?.workspaceRoots === undefined ? {} : { workspaceRoots: options.workspaceRoots }),
       includeDeleted: options?.includeDeleted === true,
     }).pipe(NodeSqliteClient.readOnly, mapError("list"));
 
@@ -268,9 +275,12 @@ export const make = Effect.gen(function* () {
     findActiveByWorkspaceRoot,
     getShell: (projectId) => get(projectId).pipe(Effect.map(Option.map(toShell))),
     listShells: (options) =>
-      list(options?.projectIds === undefined ? undefined : { projectIds: options.projectIds }).pipe(
-        Effect.map((rows) => rows.map(toShell)),
-      ),
+      list({
+        ...(options?.projectIds === undefined ? {} : { projectIds: options.projectIds }),
+        ...(options?.workspaceRoots === undefined
+          ? {}
+          : { workspaceRoots: options.workspaceRoots }),
+      }).pipe(Effect.map((rows) => rows.map(toShell))),
   });
 });
 
