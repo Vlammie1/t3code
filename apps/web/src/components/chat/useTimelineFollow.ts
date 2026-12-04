@@ -668,7 +668,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     onComposerPageScrollKeyDownStable,
     onComposerPageScrollKeyUpStable,
     onComposerPageScrollReleaseStable,
-    scrollToEnd,
+    scrollToEnd: scrollToEndStable,
     onTimelineAnchorReadyStable,
     onTimelineAnchorSizeChangedStable,
     onToolOutputCollapsedAtEndStable,
