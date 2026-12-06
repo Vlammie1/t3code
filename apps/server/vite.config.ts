@@ -82,7 +82,14 @@ export default mergeConfig(
       entry: packExecutable ? ["src/bin.ts"] : ["src/bin.ts", "src/claude-history-worker.ts"],
       outDir: packExecutable ? "dist-exe" : "dist",
       sourcemap: !packExecutable,
+      // V8 keeps every loaded module's source resident.
+      minify: true,
       clean: true,
+      outputOptions: {
+        // One non-ASCII character makes V8 store a chunk's whole source as UTF-16.
+        charset: "ascii",
+        keepNames: true,
+      },
       ...(packExecutable
         ? {
             exe: {
