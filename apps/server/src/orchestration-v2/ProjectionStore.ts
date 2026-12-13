@@ -3771,6 +3771,20 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
           return withLocalVisibleTurnItems(projection);
         }
 
+        // A spare visible row proves the initial page has older history. Its local
+        // cursor carries the item ID and ordinal, so no ancestor offset is needed.
+        const localRows = activeLocalTurnItems(projection);
+        const localUserTurns = localRows.filter((row) => isThreadHistoryUserTurn(row.item)).length;
+        if (
+          window?.userTurnLimit !== undefined &&
+          window.historyAnchor === undefined &&
+          seenThreadIds.size === 0 &&
+          localUserTurns > 0 &&
+          localRows.length > THREAD_HISTORY_PAGE_POLICY.maxTurnItems
+        ) {
+          return { ...projection, visibleTurnItems: localRows };
+        }
+
         const sourceWindow =
           window === undefined
             ? undefined
