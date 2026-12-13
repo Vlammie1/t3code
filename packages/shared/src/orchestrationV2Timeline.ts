@@ -45,19 +45,16 @@ export function isOrchestrationV2TurnItemVisible(input: {
   readonly items: ReadonlyArray<TimelineTurnItem>;
 }): boolean {
   const { item } = input;
-  if (
-    item.runId !== null &&
-    input.runs.some((run) => run.id === item.runId && run.status === "rolled_back")
-  ) {
-    return false;
-  }
+  // Runs are in ordinal order, so a streaming item's run is usually the last one.
+  const run = item.runId === null ? undefined : input.runs.findLast(({ id }) => id === item.runId);
+  if (run?.status === "rolled_back") return false;
 
   // Cancelled queued input never reached the provider and must stay out of the transcript.
   if (
     item.type === "user_message" &&
     item.inputIntent === "queued_turn" &&
-    item.runId !== null &&
-    input.runs.some((run) => run.id === item.runId && run.status === "cancelled")
+    run !== undefined &&
+    run.status === "cancelled"
   ) {
     return false;
   }
