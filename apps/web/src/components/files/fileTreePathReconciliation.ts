@@ -1,7 +1,9 @@
 import type { FileTreeBatchOperation } from "@pierre/trees";
 
-function pathDepth(path: string): number {
-  return path.split("/").filter(Boolean).length;
+function byDepth(paths: string[]) {
+  return paths
+    .map((path) => ({ path, depth: path.split("/").filter(Boolean).length }))
+    .sort((a, b) => a.depth - b.depth);
 }
 
 export function buildFileTreePathUpdates(
@@ -13,20 +15,16 @@ export function buildFileTreePathUpdates(
   const removedDirectoryRoots: string[] = [];
   const updates: FileTreeBatchOperation[] = [];
 
-  const removedPaths = previousPaths
-    .filter((path) => !next.has(path))
-    .toSorted((left, right) => pathDepth(left) - pathDepth(right));
-  for (const path of removedPaths) {
+  const removedPaths = byDepth(previousPaths.filter((path) => !next.has(path)));
+  for (const { path } of removedPaths) {
     if (removedDirectoryRoots.some((directory) => path.startsWith(directory))) continue;
     const recursive = path.endsWith("/");
     updates.push({ type: "remove", path, ...(recursive ? { recursive: true } : {}) });
     if (recursive) removedDirectoryRoots.push(path);
   }
 
-  const addedPaths = nextPaths
-    .filter((path) => !previous.has(path))
-    .toSorted((left, right) => pathDepth(left) - pathDepth(right));
-  for (const path of addedPaths) updates.push({ type: "add", path });
+  const addedPaths = byDepth(nextPaths.filter((path) => !previous.has(path)));
+  for (const { path } of addedPaths) updates.push({ type: "add", path });
 
   return updates;
 }
