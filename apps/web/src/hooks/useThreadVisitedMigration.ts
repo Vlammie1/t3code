@@ -13,8 +13,15 @@ const migratedThreadKeys = new Set<string>();
 export function useThreadVisitedMigration(): void {
   const registry = useContext(RegistryContext);
   const visitThreadMutation = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
+  let previous: ReadonlyArray<EnvironmentThreadShell> = [];
   const migrate = useEffectEvent((threads: ReadonlyArray<EnvironmentThreadShell>) => {
-    for (const thread of threads) {
+    // Shells are immutable. A row unchanged in place has already been checked; the key
+    // set still handles reorders, remote environments and shells recreated on reconnect.
+    const prior = previous;
+    previous = threads;
+    for (let index = 0; index < threads.length; index++) {
+      const thread = threads[index]!;
+      if (thread === prior[index]) continue;
       // Missing means unsupported; retain the local value until the server upgrades.
       if (thread.lastVisitedAt === undefined) continue;
       const threadKey = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
