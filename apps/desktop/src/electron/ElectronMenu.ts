@@ -162,6 +162,9 @@ export const make = Effect.gen(function* () {
         appendSeparator();
         hasInsertedDestructiveSeparator = true;
       }
+      if (!item.destructive) {
+        sectionStartedByExplicitSeparator = false;
+      }
 
       const itemOption: Electron.MenuItemConstructorOptions = {
         label: item.label,
