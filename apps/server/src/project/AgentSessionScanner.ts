@@ -323,7 +323,7 @@ function parseCodexThreadNames(contents: string): ReadonlyMap<string, string> {
 
 function deriveTitle(source: AgentSessionSource, text: string): string | undefined {
   const request = source === "codex" ? text.replace(CODEX_TITLE_PREAMBLE, "") : text;
-  return request.trim().split("\n")[0]?.slice(0, 100).trim() || undefined;
+  return request.trim().split("\n", 1)[0]?.slice(0, 100).trim() || undefined;
 }
 
 export function parseAgentSessionTranscript(
