@@ -298,17 +298,24 @@ const makeEventStore = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const committedEvents = yield* PubSub.unbounded<ApplicationStoredEvent>();
   const promptHints = new Map<string, number>();
-  const restoredPayloadJson = sql`CASE
-    WHEN orchestration_events.event_type IN ('subagent.updated', 'turn-item.updated')
-      AND json_type(orchestration_events.payload_json, '$.promptSequence') = 'integer'
-    THEN json_set(
+  const hasPromptReference = sql`orchestration_events.event_type IN ('subagent.updated', 'turn-item.updated')
+      AND json_type(orchestration_events.payload_json, '$.promptSequence') = 'integer'`;
+  const payloadWithPrompt = sql`json_set(
       json_remove(orchestration_events.payload_json, '$.promptSequence'),
       '$.prompt',
       (SELECT json_extract(anchor.payload_json, '$.prompt')
        FROM orchestration_events AS anchor
        WHERE anchor.sequence = json_extract(orchestration_events.payload_json, '$.promptSequence'))
-    )
+    )`;
+  const restoredPayloadJson = sql`CASE
+    WHEN ${hasPromptReference} THEN ${payloadWithPrompt}
     ELSE orchestration_events.payload_json
+  END`;
+  // octet_length on a bare column reads the size from the record header; wrapping the CASE
+  // would load every payload (and its overflow pages) just to measure it.
+  const restoredPayloadBytes = sql`CASE
+    WHEN ${hasPromptReference} THEN octet_length(${payloadWithPrompt})
+    ELSE octet_length(orchestration_events.payload_json)
   END`;
 
   const appendProjectEventRow = SqlSchema.findOne({
@@ -611,7 +618,7 @@ const makeEventStore = Effect.gen(function* () {
         COALESCE(SUM(octet_length(payload_json)), 0) AS "rawPayloadBytes",
         COALESCE(MAX(event_type = 'thread.created'), 0) AS "hasCreateEvent"
       FROM (
-        SELECT ${restoredPayloadJson} AS payload_json, event_type
+        SELECT ${restoredPayloadBytes} AS payload_json, event_type
         FROM orchestration_events
         WHERE aggregate_kind = 'thread'
           AND stream_id = ${input.threadId}
@@ -635,7 +642,7 @@ const makeEventStore = Effect.gen(function* () {
     sql<{ readonly eventCount: number; readonly rawPayloadBytes: number }>`
       SELECT
         COUNT(*) AS "eventCount",
-        COALESCE(SUM(octet_length(${restoredPayloadJson})), 0) AS "rawPayloadBytes"
+        COALESCE(SUM(${restoredPayloadBytes}), 0) AS "rawPayloadBytes"
       FROM orchestration_events INDEXED BY idx_orchestration_events_application_high_water
       WHERE sequence > ${input.afterSequence}
         AND sequence <= ${input.throughSequence}
