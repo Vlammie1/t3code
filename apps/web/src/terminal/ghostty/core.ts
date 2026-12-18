@@ -238,6 +238,7 @@ export class GhosttyTerminalCore {
   private graphemeCapacity = 0;
   private style = 0;
   private cellQuery = 0;
+  private scrollRequest = 0;
   private scrollbar = 0;
   private rows: GhosttyRow[] = [];
   private disposed = false;
@@ -455,21 +456,19 @@ export class GhosttyTerminalCore {
   scroll(deltaRows: number): void {
     this.ensureActive();
     const layout = this.runtime.layout("GhosttyTerminalScrollViewport");
-    const scroll = this.runtime.alloc(layout.size);
+    const scroll = (this.scrollRequest ||= this.runtime.alloc(layout.size));
     this.runtime.setField(scroll, "GhosttyTerminalScrollViewport", "tag", 2);
     const value = layout.fields.value!;
-    this.runtime.view(scroll + value.offset, value.size).setInt32(0, deltaRows, true);
+    this.runtime.memoryDataView().setInt32(scroll + value.offset, deltaRows, true);
     this.runtime.call("ghostty_terminal_scroll_viewport", this.terminal, scroll);
-    this.runtime.free(scroll, layout.size);
   }
 
   scrollToBottom(): void {
     this.ensureActive();
     const layout = this.runtime.layout("GhosttyTerminalScrollViewport");
-    const scroll = this.runtime.alloc(layout.size);
+    const scroll = (this.scrollRequest ||= this.runtime.alloc(layout.size));
     this.runtime.setField(scroll, "GhosttyTerminalScrollViewport", "tag", 1);
     this.runtime.call("ghostty_terminal_scroll_viewport", this.terminal, scroll);
-    this.runtime.free(scroll, layout.size);
   }
 
   isViewportActive(): boolean {
@@ -968,6 +967,12 @@ export class GhosttyTerminalCore {
     if (this.cellQuery) this.runtime.free(this.cellQuery, CELL_QUERY.size);
     if (this.scrollbar) {
       this.runtime.free(this.scrollbar, this.runtime.layout("GhosttyTerminalScrollbar").size);
+    }
+    if (this.scrollRequest) {
+      this.runtime.free(
+        this.scrollRequest,
+        this.runtime.layout("GhosttyTerminalScrollViewport").size,
+      );
     }
     if (this.scratch) this.runtime.free(this.scratch, 16);
     if (this.graphemes) this.runtime.free(this.graphemes, this.graphemeCapacity);
