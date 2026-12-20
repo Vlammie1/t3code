@@ -109,6 +109,8 @@ const PLAIN_TEXT_DISQUALIFIER =
   /[\u0000-\u0009\u000B-\u001F\u007F\uFEFF*_`~[\]{}<>&\\/|!@★\p{Sc}]|(?:^|\n)(?: |[#>=+-]|\d{1,9}[.)](?:[ \n]|$))| (?=\n|$)|:[A-Za-z:]|\bwww\.|\b(?:mailto|xmpp):/iu;
 
 function plainTextThreadFindSegments(markdown: string, preserveBreaks: boolean): string[] | null {
+  // CommonMark treats CRLF as one line ending; a lone CR stays disqualified.
+  if (markdown.includes("\r")) markdown = markdown.replace(/\r\n/g, "\n");
   if (PLAIN_TEXT_DISQUALIFIER.test(markdown)) return null;
   let start = 0;
   let end = markdown.length;
