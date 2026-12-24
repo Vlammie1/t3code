@@ -63,7 +63,12 @@ export function MarkdownTable({ children, ...props }: ComponentProps<"table">) {
       className="chat-markdown-table-container"
       data-expanded={expanded ? "true" : "false"}
     >
-      <ScrollArea radius="none" chainVerticalScroll scrollFade className="w-full max-w-full">
+      <ScrollArea
+        radius="none"
+        chainVerticalScroll
+        scrollFade="horizontal"
+        className="w-full max-w-full"
+      >
         <table {...props}>
           {children}
         </table>
