@@ -1,5 +1,3 @@
-"use client";
-
 import type { DesktopPreviewPointerEvent } from "@t3tools/contracts";
 import { MousePointer2 } from "~/components/appIcons";
 import { useEffect, useState } from "react";

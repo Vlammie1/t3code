@@ -60,24 +60,27 @@ export const make = Effect.gen(function* () {
   const serviceScope = yield* Effect.scope;
 
   // A success says nothing; a failure is something the agent can act on.
-  const reportFailure = (input: TerminalRunCommandInput, exitCode: number, output: string[]) =>
-    Effect.gen(function* () {
-      const threadId = ThreadId.make(input.threadId);
-      const thread = yield* threadManagement.getThreadShell(threadId);
-      if (thread === null) return;
-      const id = yield* crypto.randomUUIDv4();
-      yield* threadManagement.sendToThread({
-        projectId: thread.projectId,
-        commandId: CommandId.make(`terminal-command:${id}`),
-        threadId,
-        messageId: MessageId.make(`terminal-command-message:${id}`),
-        text: failedCommandMessage({ command: input.command, exitCode, output }),
-        attachments: [],
-        mode: "auto",
-        createdBy: "user",
-        creationSource: "server",
-      });
+  const reportFailure = Effect.fn("ThreadCommandRunner.reportFailure")(function* (
+    input: TerminalRunCommandInput,
+    exitCode: number,
+    output: string[],
+  ) {
+    const threadId = ThreadId.make(input.threadId);
+    const thread = yield* threadManagement.getThreadShell(threadId);
+    if (thread === null) return;
+    const id = yield* crypto.randomUUIDv4();
+    yield* threadManagement.sendToThread({
+      projectId: thread.projectId,
+      commandId: CommandId.make(`terminal-command:${id}`),
+      threadId,
+      messageId: MessageId.make(`terminal-command-message:${id}`),
+      text: failedCommandMessage({ command: input.command, exitCode, output }),
+      attachments: [],
+      mode: "auto",
+      createdBy: "user",
+      creationSource: "server",
     });
+  });
 
   const run: ThreadCommandRunner["Service"]["run"] = Effect.fn("ThreadCommandRunner.run")(
     function* (input) {

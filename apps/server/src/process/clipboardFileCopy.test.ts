@@ -1,4 +1,4 @@
-import { Buffer } from "node:buffer";
+import * as NodeBuffer from "node:buffer";
 
 import { describe, expect, it } from "vite-plus/test";
 
@@ -12,7 +12,7 @@ describe("clipboardFileCopyCommand", () => {
     expect(launch?.command).toBe(
       String.raw`C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`,
     );
-    const script = Buffer.from(launch?.args.at(-1) ?? "", "base64").toString("utf16le");
+    const script = NodeBuffer.Buffer.from(launch?.args.at(-1) ?? "", "base64").toString("utf16le");
     expect(script).toBe(
       String.raw`$ErrorActionPreference = 'Stop'; Set-Clipboard -LiteralPath 'C:\Users\dev\it''s here.md'`,
     );

@@ -40,6 +40,7 @@ const makeLayer = (input: {
             scratchRoot: Effect.succeed(Option.none()),
             ensureScratchProject: unused,
             folderForThread: () => Effect.succeed(Option.none()),
+            isScratchProject: () => Effect.succeed(false),
             namedProjectsRoot: input.namedProjectsRoot,
             createNamedProject: () =>
               Effect.succeed({ projectId, workspaceRoot: input.workspaceRoot }),

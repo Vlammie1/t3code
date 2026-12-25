@@ -272,34 +272,33 @@ const make = Effect.gen(function* () {
         const entries = new Map<string, RoerActivityEntry>();
         const emit = (frames: ReadonlyArray<RoerThreadActivity>, next: ActivityState) =>
           [frames, Option.some(next)] as const;
-        const step = (state: ActivityState) =>
-          Effect.gen(function* () {
-            if (!state.first) {
-              yield* Effect.sleep(activityPollDelay(state.placement, state.failures));
-            }
-            const answer = yield* cloudSince(settings, input.threadId, state.since).pipe(
-              Effect.option,
-            );
-            if (Option.isNone(answer)) {
-              return emit([], { ...state, failures: state.failures + 1 });
-            }
-            const { placement, regels } = answer.value;
-            const changed = applyRoerRegels(entries, regels);
-            // Roer returns rows changed at or after `since`, so the newest time seen is where the next ask starts.
-            const since = regels.reduce<string | null>(
-              (latest, regel) => (latest === null || regel.tijd > latest ? regel.tijd : latest),
-              state.since,
-            );
-            const next: ActivityState = { first: false, since, failures: 0, placement };
-            if (state.first) {
-              const all = [...entries.values()].sort((left, right) => left.seq - right.seq);
-              return emit([{ placement, replace: true, entries: all }], next);
-            }
-            if (changed.length === 0 && samePlacement(placement, state.placement)) {
-              return emit([], next);
-            }
-            return emit([{ placement, replace: false, entries: changed }], next);
-          });
+        const step = Effect.fn("RoerService.activityStep")(function* (state: ActivityState) {
+          if (!state.first) {
+            yield* Effect.sleep(activityPollDelay(state.placement, state.failures));
+          }
+          const answer = yield* cloudSince(settings, input.threadId, state.since).pipe(
+            Effect.option,
+          );
+          if (Option.isNone(answer)) {
+            return emit([], { ...state, failures: state.failures + 1 });
+          }
+          const { placement, regels } = answer.value;
+          const changed = applyRoerRegels(entries, regels);
+          // Roer returns rows changed at or after `since`, so the newest time seen is where the next ask starts.
+          const since = regels.reduce<string | null>(
+            (latest, regel) => (latest === null || regel.tijd > latest ? regel.tijd : latest),
+            state.since,
+          );
+          const next: ActivityState = { first: false, since, failures: 0, placement };
+          if (state.first) {
+            const all = [...entries.values()].sort((left, right) => left.seq - right.seq);
+            return emit([{ placement, replace: true, entries: all }], next);
+          }
+          if (changed.length === 0 && samePlacement(placement, state.placement)) {
+            return emit([], next);
+          }
+          return emit([{ placement, replace: false, entries: changed }], next);
+        });
         const initial: ActivityState = {
           first: true,
           since: null,

@@ -1,8 +1,8 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
-import { act, StrictMode } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { StrictMode } from "react";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { act, render } from "../../../test/render";
 
 const { saveChange, setFileData, startTurn } = vi.hoisted(() => ({
   saveChange: vi.fn(),
@@ -36,76 +36,67 @@ const environmentId = EnvironmentId.make("markdown-document");
 const threadRef = { environmentId, threadId: ThreadId.make("thread-1") };
 const contents = "# Plan\n\nDe groeimotor is de docent, niet de schoolleider.\n";
 
-let root: Root | null = null;
-let host: HTMLDivElement;
-
 async function mount(text = contents) {
-  host = document.createElement("div");
-  host.style.cssText = "width: 1200px; height: 800px; display: flex;";
-  document.body.append(host);
-  root = createRoot(host);
-  await act(async () =>
-    root!.render(
-      <StrictMode>
-        <MarkdownDocumentSurface
-          environmentId={environmentId}
-          cwd="/workspace"
-          relativePath="plan.md"
-          contents={text}
-          threadRef={threadRef}
-          draft={false}
-          readOnly={false}
-          onPendingChange={() => {}}
-        />
-      </StrictMode>,
-    ),
+  saveChange.mockReset();
+  setFileData.mockReset();
+  startTurn.mockReset().mockResolvedValue(AsyncResult.success(undefined));
+  const container = document.createElement("div");
+  container.style.cssText = "width: 1200px; height: 800px; display: flex;";
+  return render(
+    <StrictMode>
+      <MarkdownDocumentSurface
+        environmentId={environmentId}
+        cwd="/workspace"
+        relativePath="plan.md"
+        contents={text}
+        threadRef={threadRef}
+        draft={false}
+        readOnly={false}
+        onPendingChange={() => {}}
+      />
+    </StrictMode>,
+    { container },
   );
 }
 
-async function selectText(text: string) {
-  const editor = host.querySelector<HTMLElement>(".ProseMirror")!;
+/** Selects `text` in the editor and returns the toolbar that opens over it. */
+async function selectText(host: HTMLElement, text: string) {
+  const editor = await vi.waitFor(() => {
+    const element = host.querySelector<HTMLElement>(".ProseMirror");
+    expect(element).not.toBeNull();
+    return element!;
+  });
   const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const index = node.textContent!.indexOf(text);
     if (index === -1) continue;
-    editor.focus();
-    const range = document.createRange();
-    range.setStart(node, index);
-    range.setEnd(node, index + text.length);
-    const selection = window.getSelection()!;
-    selection.removeAllRanges();
-    selection.addRange(range);
-    document.dispatchEvent(new Event("selectionchange"));
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50));
+    const target = node;
+    await act(() => {
+      editor.focus();
+      const range = document.createRange();
+      range.setStart(target, index);
+      range.setEnd(target, index + text.length);
+      const selection = window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.dispatchEvent(new Event("selectionchange"));
     });
-    return;
+    return vi.waitFor(() => {
+      const toolbar = host.querySelector<HTMLElement>("[data-markdown-toolbar]");
+      expect(toolbar).not.toBeNull();
+      return toolbar!;
+    });
   }
   throw new Error(`No text ${text}`);
 }
 
-beforeEach(() => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  saveChange.mockReset();
-  setFileData.mockReset();
-  startTurn.mockReset().mockResolvedValue(AsyncResult.success(undefined));
-});
-
-afterEach(async () => {
-  await act(async () => root?.unmount());
-  root = null;
-  host.remove();
-});
-
 describe("MarkdownDocumentSurface", () => {
   it("comments on selected text and sends the comment to the agent", async () => {
-    await mount();
-    await selectText("de docent");
-
-    const toolbar = host.querySelector("[data-markdown-toolbar]");
-    expect(toolbar).not.toBeNull();
+    await using screen = await mount();
+    const host = screen.container;
+    const toolbar = await selectText(host, "de docent");
     await act(async () =>
-      toolbar!.querySelector<HTMLButtonElement>('[aria-label="Comment"]')!.click(),
+      toolbar.querySelector<HTMLButtonElement>('[aria-label="Comment"]')!.click(),
     );
 
     const field = host.querySelector<HTMLTextAreaElement>("textarea")!;
@@ -130,39 +121,34 @@ describe("MarkdownDocumentSurface", () => {
   });
 
   it("formats selected text from the toolbar and saves it as markdown", async () => {
-    await mount();
-    await selectText("schoolleider");
+    await using screen = await mount();
+    const host = screen.container;
+    const toolbar = await selectText(host, "schoolleider");
 
-    await act(async () =>
-      host
-        .querySelector("[data-markdown-toolbar]")!
-        .querySelector<HTMLButtonElement>('[aria-label="Bold"]')!
-        .click(),
-    );
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 400));
-    });
-
-    expect(saveChange.mock.calls.at(-1)?.[0]).toBe(
-      "# Plan\n\nDe groeimotor is de docent, niet de **schoolleider**.\n",
+    await act(async () => toolbar.querySelector<HTMLButtonElement>('[aria-label="Bold"]')!.click());
+    await vi.waitFor(() =>
+      expect(saveChange.mock.calls.at(-1)?.[0]).toBe(
+        "# Plan\n\nDe groeimotor is de docent, niet de **schoolleider**.\n",
+      ),
     );
   });
 
   it("writes nothing when a document is only opened", async () => {
-    await mount("# Plan\n\nSee _this_ and * this list\n");
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 400));
-    });
+    await using screen = await mount("# Plan\n\nSee _this_ and * this list\n");
+    await vi.waitFor(() =>
+      expect(screen.container.querySelector(".ProseMirror")?.textContent).toContain("this list"),
+    );
+    await screen.unmount();
 
     expect(saveChange).not.toHaveBeenCalled();
   });
 
   it("opens a document it cannot write back intact for comments only", async () => {
-    await mount('<a id="anchor"></a>\n\n# Plan\n\nDe groeimotor is de docent.\n');
-    await selectText("de docent");
-
-    const toolbar = host.querySelector("[data-markdown-toolbar]");
-    expect(toolbar?.querySelector('[aria-label="Comment"]')).not.toBeNull();
-    expect(toolbar?.querySelector('[aria-label="Bold"]')).toBeNull();
+    await using screen = await mount(
+      '<a id="anchor"></a>\n\n# Plan\n\nDe groeimotor is de docent.\n',
+    );
+    const toolbar = await selectText(screen.container, "de docent");
+    expect(toolbar.querySelector('[aria-label="Comment"]')).not.toBeNull();
+    expect(toolbar.querySelector('[aria-label="Bold"]')).toBeNull();
   });
 });

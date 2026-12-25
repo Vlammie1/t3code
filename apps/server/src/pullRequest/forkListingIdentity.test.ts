@@ -1,3 +1,4 @@
+import { SourceControlProviderKind } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { forkListingIdentity } from "./PullRequestService.ts";
@@ -10,7 +11,7 @@ const upstream = {
     remoteUrl: "https://github.com/pingdotgg/t3code.git",
   },
   displayName: "pingdotgg/t3code",
-  provider: "github",
+  provider: SourceControlProviderKind.make("github"),
   owner: "pingdotgg",
   name: "t3code",
 };

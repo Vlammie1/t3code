@@ -59,13 +59,8 @@ function resetMillis(window: ServerProviderUsageWindow): number | null {
 }
 
 /**
- * Usage only grows inside one window. Several sources report it: every live
- * provider session streams its own event, and the account endpoints are polled
- * on their own clocks and can lag behind the stream. Whichever lands last must
- * not pull the bar back, so inside one window the highest reading wins. A
- * passed or later reset is a new window and starts from the incoming reading;
- * a reading for an earlier reset is stale and dropped. Without reset times the
- * window cannot be told apart, so the incoming reading stands.
+ * Usage only grows inside one window, but streamed events and polled endpoints land out of
+ * order, so the highest reading wins. A later reset starts over and an earlier one is stale.
  */
 export function mergeUsageWindow(
   existing: ServerProviderUsageWindow | undefined,
@@ -95,9 +90,7 @@ export function applyUsageLimitsUpdate(input: {
     return previous;
   }
   const merged = new Map(previous?.windows.map((window) => [window.id, window] as const));
-  // Codex sends this notification beside every token-usage tick, almost
-  // always with unchanged numbers. Decide "nothing changed" per window on
-  // the way through so the no-op case never allocates a new snapshot.
+  // Codex repeats unchanged limits on token ticks; avoid allocating snapshots for no-ops.
   let changed = false;
   const now = Date.parse(input.checkedAt);
   for (const window of update.windows) {
@@ -121,12 +114,15 @@ export function applyUsageLimitsUpdate(input: {
       changed = true;
     }
   }
-  if (!changed && previous !== undefined && previous.unavailable === undefined) {
+  if (!changed && previous !== undefined) {
     return previous;
   }
+  const unavailable =
+    previous === undefined ? { reason: "probeFailed" as const } : previous.unavailable;
   return {
     ...makeUsageLimits({ checkedAt: input.checkedAt, windows: merged.values() }),
     ...(previous?.resetCredits !== undefined ? { resetCredits: previous.resetCredits } : {}),
+    ...(unavailable !== undefined ? { unavailable } : {}),
   };
 }
 
@@ -148,6 +144,15 @@ export function resolveUsageLimitsAfterProbe(input: {
   const { published, probed } = input;
   if (probed?.unavailable?.reason === "probeFailed" && published && !published.unavailable) {
     return published;
+  }
+  if (
+    published &&
+    probed &&
+    !published.unavailable &&
+    !probed.unavailable &&
+    Date.parse(published.checkedAt) > Date.parse(probed.checkedAt)
+  ) {
+    return { ...probed, checkedAt: published.checkedAt, windows: published.windows };
   }
   if (probed === undefined || probed.unavailable || published === undefined) return probed;
   // A redeemed reset credit is the one legitimate drop inside a window, so the

@@ -1,8 +1,6 @@
-// Windows starts a protocol client with only the registered command line, so a
-// link opened from the shell reaches the dev app without the dev runner's
-// environment. The dev server URL travels as a flag instead: it decides that
-// the process is development, and with it the profile and its single-instance
-// lock, so the link reaches the running dev app through `second-instance`.
+// Windows starts a protocol client without the dev runner's environment. The dev server URL
+// travels as a flag instead, so the process picks the development profile and its
+// single-instance lock, and the link reaches the running dev app through `second-instance`.
 const DEV_SERVER_URL_FLAG = "--t3code-dev-server-url=";
 
 export function devProtocolClientArgs(input: {

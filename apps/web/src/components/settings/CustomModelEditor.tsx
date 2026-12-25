@@ -1,5 +1,3 @@
-"use client";
-
 import { PlusIcon, XIcon } from "~/components/appIcons";
 import { useState } from "react";
 import type { ProviderDriverKind, ServerProviderModel } from "@t3tools/contracts";

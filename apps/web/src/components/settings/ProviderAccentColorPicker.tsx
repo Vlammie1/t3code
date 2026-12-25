@@ -1,5 +1,3 @@
-"use client";
-
 import { PlusIcon, XIcon } from "~/components/appIcons";
 import { useEffect, useRef, useState } from "react";
 

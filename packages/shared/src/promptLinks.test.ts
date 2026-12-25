@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  appThreadLinkThreadId,
   buildNewThreadLink,
   parseNewThreadLink,
   parseThreadLinkPrompt,
   promptLinkAppPath,
-  promptLinkDeepLink,
   sanitizeLinkedPrompt,
   withoutPromptLinkParams,
+  appThreadLinkThreadId,
 } from "./promptLinks.ts";
 
 describe("sanitizeLinkedPrompt", () => {
@@ -117,7 +116,9 @@ describe("link round trips", () => {
     expect(promptLinkAppPath("https://evil.test/new?prompt=hi")).toBeNull();
     expect(promptLinkAppPath("t3code://app/index.html")).toBeNull();
   });
+});
 
+describe("local thread links", () => {
   it("reads a local thread link that names only the thread", () => {
     expect(appThreadLinkThreadId("t3code://thread/thread-1")).toBe("thread-1");
     expect(appThreadLinkThreadId("t3code-dev://thread/thread-1/")).toBe("thread-1");
@@ -128,12 +129,5 @@ describe("link round trips", () => {
     expect(appThreadLinkThreadId("t3code://thread/%E0%A4%A")).toBeNull();
     expect(appThreadLinkThreadId("t3code://threads/env-1/thread-1")).toBeNull();
     expect(appThreadLinkThreadId("https://app.t3.codes/thread/thread-1")).toBeNull();
-  });
-
-  it("hands an in-app path to the installed app", () => {
-    expect(promptLinkDeepLink("/new?prompt=hi")).toBe("t3code://new?prompt=hi");
-    expect(promptLinkDeepLink("/env-1/thread-1?prompt=hi")).toBe(
-      "t3code://threads/env-1/thread-1?prompt=hi",
-    );
   });
 });

@@ -2,6 +2,7 @@ import {
   AntigravitySettings,
   ClaudeSettings,
   CodexSettings,
+  EasDeviceHostConfig,
   type ServerSettings,
   RoerSettings,
   UsageLimitSourceConfig,
@@ -32,6 +33,7 @@ const providerSecretFields = new Map([
   ),
 ]);
 const usageLimitSecretFields = secretSettingsFields(UsageLimitSourceConfig);
+const easDeviceHostSecretFields = secretSettingsFields(EasDeviceHostConfig);
 const roerSecretFields = secretSettingsFields(RoerSettings);
 const encode = (value: string) => Buffer.from(value, "utf8").toString("base64url");
 
@@ -144,6 +146,17 @@ export function mapSettingsSecrets(
     ]),
   ) as ServerSettings["usageLimitSources"];
 
+  const easDeviceHosts = settings.easDeviceHosts.map(
+    (host) =>
+      mapFields(
+        host,
+        easDeviceHostSecretFields,
+        (field, serverHost) =>
+          `device-host-${encode(host.id)}-${encode(field)}` +
+          (serverHost === null ? "" : `-${encode(serverHost)}`),
+      ) as EasDeviceHostConfig,
+  );
+
   const roer = mapFields(
     settings.roer,
     roerSecretFields,
@@ -151,5 +164,12 @@ export function mapSettingsSecrets(
       `roer-${encode(field)}${serverHost === null ? "" : `-${encode(serverHost)}`}`,
   ) as ServerSettings["roer"];
 
-  return { ...settings, providerInstances, sourceControlHosts, usageLimitSources, roer };
+  return {
+    ...settings,
+    providerInstances,
+    sourceControlHosts,
+    usageLimitSources,
+    easDeviceHosts,
+    roer,
+  };
 }

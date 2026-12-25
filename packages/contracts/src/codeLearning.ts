@@ -3,12 +3,8 @@ import * as Schema from "effect/Schema";
 import { IsoDateTime, NonNegativeInt, ThreadId } from "./baseSchemas.ts";
 
 /**
- * Code leren: after a turn, a model picks a piece of the code the agent just wrote and hides part of it for the
- * user to write back. A separate model call, not the thread's agent, reviews the attempt, so practising costs a
- * small text generation instead of the thread's context.
- *
- * The level sets how much is hidden: one word, an expression, one whole line, or a block of lines. The learner moves
- * up a level after a few exercises right at the first try.
+ * How much of the agent's code an exercise hides. A separate model call reviews the attempt,
+ * so practising costs a small text generation instead of the thread's context.
  */
 export const CodeLearningLevel = Schema.Literals(["word", "fill", "line", "block"]);
 export type CodeLearningLevel = typeof CodeLearningLevel.Type;

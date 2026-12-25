@@ -23,5 +23,5 @@ const projectBriefsAtom = Atom.family((key: string) => {
 export function useProjectBriefsByEnvironment(
   environmentIds: ReadonlyArray<EnvironmentId>,
 ): BriefsByEnvironment {
-  return useAtomValue(projectBriefsAtom(JSON.stringify([...new Set(environmentIds)].toSorted())));
+  return useAtomValue(projectBriefsAtom(JSON.stringify([...new Set(environmentIds)].sort())));
 }

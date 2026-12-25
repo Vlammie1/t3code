@@ -1,5 +1,3 @@
-"use client";
-
 import { DayPicker } from "@daypicker/react";
 import { ChevronLeftIcon, ChevronRightIcon, ChevronsUpDownIcon } from "~/components/appIcons";
 import type * as React from "react";
