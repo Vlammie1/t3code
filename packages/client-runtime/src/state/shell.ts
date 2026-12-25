@@ -264,7 +264,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
       // Socket rows carry their links. Rows still waiting for deferred HTTP links are replaced,
       // so a late fill cannot reach them.
       const snapshot =
-        authoritative && !fromHttp
+        authoritative && pendingLinkIds === undefined
           ? reuseUnchangedThreadShells(
               previousSnapshot === null || pendingLinkRows.size === 0
                 ? previousSnapshot
@@ -294,6 +294,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
         removedAt: authoritative ? EMPTY_REMOVALS : next.removedAt,
       };
     }
+    flushDeltas();
     yield* Ref.set(awaitingCompletion, waiting);
     if (next === initial) return;
     if (pendingLinkIds !== undefined && Option.isSome(next.snapshot)) {

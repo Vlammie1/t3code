@@ -3029,15 +3029,14 @@ describe("v2 run and attempt history", () => {
   });
 });
 
-it("keeps the latest stable rows when a text change is followed by a reorder", () => {
+it("keeps the latest stable rows when a row change is followed by a reorder", () => {
   const row = (
     id: string,
-    text: string,
-  ): Extract<MessagesTimelineRow, { kind: "sent-message" }> => ({
-    kind: "sent-message",
+    createdAt: string,
+  ): Extract<MessagesTimelineRow, { kind: "working" }> => ({
+    kind: "working",
     id,
-    text,
-    createdAt: "2026-01-01T00:00:00Z",
+    createdAt,
   });
   const first = row("a", "one");
   const initial = computeStableMessagesTimelineRows([first, row("b", "two")], {

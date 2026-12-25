@@ -1,4 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off - realpathSync.native resolves Windows 8.3 short names, which the Effect realPath does not.
+import { TestClock } from "effect/testing";
 import * as NodeFS from "node:fs";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -494,7 +495,7 @@ it.effect.each(["bare", "unborn"] as const)(
           .pipe(Effect.result);
         assert.equal(Result.isSuccess(result), state === "bare");
         if (Result.isFailure(result)) {
-          assert.equal(result.failure.operation, "GitVcsDriver.createWorktree.createBranch");
+          assert.equal(result.failure.operation, "GitVcsDriver.createWorktree");
           assert.equal(result.failure.detail, "git worktree add failed");
         }
         assert.equal(spawnedArgs.filter((args) => args.includes("--git-common-dir")).length, 1);

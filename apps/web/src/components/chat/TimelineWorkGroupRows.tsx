@@ -623,6 +623,7 @@ function WorkGroupHeader(props: {
   timestampFormat: TimestampFormat;
   onToggle: () => void;
 }) {
+  const shimmer = props.active && !props.failed;
   return (
     <WorkLogButton
       ref={props.active && !props.failed ? observeVisibleAnimation : undefined}
@@ -638,8 +639,11 @@ function WorkGroupHeader(props: {
         />
       }
       label={
-        <span className={cn("block truncate", props.active && !props.failed && "live-tool-shine")}>
+        <span className={cn("block truncate", shimmer && "live-tool-shine relative")}>
           {props.label}
+          {shimmer ? (
+            <ActivityShimmerOverlay className="truncate">{props.label}</ActivityShimmerOverlay>
+          ) : null}
         </span>
       }
       trailing={

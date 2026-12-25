@@ -146,7 +146,10 @@ import {
 } from "./orchestration-v2/ShellStream.ts";
 import { ORCHESTRATION_V2_PROJECTION_SCHEMA_VERSION } from "./orchestration-v2/ProjectionStore.ts";
 import { bufferLiveStream } from "./orchestration-v2/LiveStreamBudget.ts";
-import { coalesceThreadLiveStream, coalesceLiveUpdatedEvents } from "./orchestration-v2/ThreadLiveEventCoalescer.ts";
+import {
+  coalesceThreadLiveStream,
+  coalesceLiveUpdatedEvents,
+} from "./orchestration-v2/ThreadLiveEventCoalescer.ts";
 import {
   buildBoundedThreadStreamSnapshot,
   decideThreadResume,
@@ -3485,7 +3488,7 @@ export const layer = Layer.unwrap(
             ),
           ),
         );
-        const splitFrames = url.value.searchParams.has(SOCKET_FRAME_PARTS_QUERY_PARAM);
+        const splitFrames = requestUrl.value.searchParams.has(SOCKET_FRAME_PARTS_QUERY_PARAM);
         const framedRpcWebSocketHttpEffect = rpcWebSocketHttpEffect.pipe(
           Effect.provideService(
             HttpServerRequest.HttpServerRequest,

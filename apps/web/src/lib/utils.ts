@@ -25,7 +25,13 @@ export function normalizeSearchText(value: string): string {
   if (!NON_ASCII.test(value)) {
     return value.toLowerCase().replace(/\s+/g, " ").trim();
   }
-  return value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+  return value
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/ς/g, "σ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export function getLocalFileManagerName(platform: string): string {

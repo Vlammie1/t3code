@@ -1836,7 +1836,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           parent_item_id, ordinal, type, status, updated_at, payload_json
         ) VALUES (
           ${`turn-item:bounded-sql-history:ordinal-${suffix}`}, ${itemThreadId}, NULL, NULL, NULL,
-          NULL, NULL, ${ordinal}, 'assistant_message', 'completed', ${nowIso},
+          NULL, NULL, ${ordinal}, 'user_message', 'completed', ${nowIso},
           ${encodeUnknownJsonString({ messageId })}
         )
       `;
@@ -5692,7 +5692,9 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         `EXPLAIN QUERY PLAN ${retained[0]}`,
       )).map((row) => row.detail);
       assert.match(
-        retainedPlan.find((detail) => detail.startsWith("SEARCH live ")) ?? "",
+        retainedPlan.find((detail) =>
+          detail.startsWith("SEARCH orchestration_v2_projection_nodes "),
+        ) ?? "",
         /nodes_live_idx/,
         JSON.stringify(retainedPlan),
       );

@@ -80,6 +80,7 @@
     "remark-gfm": "catalog:",
     "remark-math": "6.0.0",
     "remark-parse": "catalog:",
+    "remark-rehype": "catalog:",
     "tailwind-merge": "^3.4.0",
     "unbash": "^5.0.0",
     "unified": "catalog:",

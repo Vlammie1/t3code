@@ -1191,6 +1191,9 @@ importers:
       remark-parse:
         specifier: 'catalog:'
         version: 11.0.0(supports-color@8.1.1)
+      remark-rehype:
+        specifier: 'catalog:'
+        version: 11.1.2
       tailwind-merge:
         specifier: ^3.4.0
         version: 3.6.0

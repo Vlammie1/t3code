@@ -2035,6 +2035,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
   ProjectionStoreV2,
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
+    // Without this hint SQLite reads a thread's live nodes through another thread_id index and
+    // fetches every node. Queries must filter on the status list of migration 060's index.
+    const LIVE_NODES_INDEX = sql.literal("INDEXED BY orchestration_v2_projection_nodes_live_idx");
 
     const keepRecordedRunField = (payload: Statement.Fragment, path: string) => sql`
       CASE
@@ -7118,6 +7121,35 @@ export const layerMemory: Layer.Layer<ProjectionStoreV2> = Layer.effect(
           threads: visible.filter((thread) => thread.archivedAt === null),
           archivedThreads: visible.filter((thread) => thread.archivedAt !== null),
         };
+      }),
+      getPullRequestSnapshot: Effect.fn("ProjectionStore.getPullRequestSnapshot")(function* ({
+        threadId,
+        unsettledOnly = false,
+      }) {
+        const existing = (yield* Ref.get(replayState)).projections;
+        return {
+          snapshotSequence: yield* Ref.get(sequence),
+          threads: [...existing.values()]
+            .map(({ thread }) => thread)
+            .filter(
+              (thread) =>
+                thread.deletedAt === null &&
+                (threadId === undefined ? thread.archivedAt === null : thread.id === threadId) &&
+                !(
+                  unsettledOnly &&
+                  (thread.settledAt !== null || thread.settledOverride === "settled")
+                ),
+            )
+            .map((thread) => ({ ...thread, pullRequests: threadPullRequestsOf(thread) })),
+        };
+      }),
+      countThreads: Effect.fn("ProjectionStore.countThreads")(function* () {
+        const existing = (yield* Ref.get(replayState)).projections;
+        return [...existing.values()].filter(({ thread }) => thread.deletedAt === null).length;
+      }),
+      listActiveShellIndex: Effect.fn("ProjectionStore.listActiveShellIndex")(function* () {
+        const { threads } = yield* service.getShellSnapshot({ location: "active" });
+        return threads.map((thread): ActiveShellIndexEntry => ({ ...thread, mayBeLive: true }));
       }),
       listActiveSubagentThreadIds: Effect.fn("ProjectionStore.listActiveSubagentThreadIds")(
         function* () {

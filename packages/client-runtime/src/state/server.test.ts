@@ -462,7 +462,22 @@ describe("server state projection", () => {
           );
           yield* h.send(snapshotEvent(CONFIG));
           yield* TestClock.adjust("500 millis");
-          yield* h.send({ version: 1, type: "usageLimitSourcesUpdated", payload: { sources: [] } });
+          // Sources are left out of the cache, so this retries the same config.
+          yield* h.send({
+            version: 1,
+            type: "usageLimitSourcesUpdated",
+            payload: {
+              sources: [
+                {
+                  id: "hub",
+                  kind: "cliproxy",
+                  label: "Hub",
+                  checkedAt: "2026-10-25T00:00:00.000Z",
+                  accounts: [],
+                },
+              ],
+            },
+          } as unknown as ServerConfigStreamEvent);
           yield* TestClock.adjust("10 seconds");
         }),
       );

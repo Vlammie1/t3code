@@ -1,12 +1,14 @@
+import { useState } from "react";
 import { expect, it } from "vite-plus/test";
 
 import { render } from "../../../test/render";
 import { useComposerMultilinePrompt } from "./useComposerMultilinePrompt";
 
 function Composer({ text }: { readonly text: string }) {
-  const [multiline, observeBody] = useComposerMultilinePrompt();
+  const [body, setBody] = useState<HTMLDivElement | null>(null);
+  const multiline = useComposerMultilinePrompt(body);
   return (
-    <div ref={observeBody} style={{ width: 200, lineHeight: "20px" }}>
+    <div ref={setBody} style={{ width: 200, lineHeight: "20px" }}>
       <div data-testid="composer-editor" contentEditable suppressContentEditableWarning>
         {text}
       </div>

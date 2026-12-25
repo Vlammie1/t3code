@@ -69,9 +69,7 @@ export function MarkdownTable({ children, ...props }: ComponentProps<"table">) {
         scrollFade="horizontal"
         className="w-full max-w-full"
       >
-        <table {...props}>
-          {children}
-        </table>
+        <table {...props}>{children}</table>
       </ScrollArea>
       {/* Stays within the row's px-1: the chat lane clips sideways overflow. */}
       <div className="mt-0.5 -mx-1 flex items-center justify-between select-none">

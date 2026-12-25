@@ -25,7 +25,7 @@ const SKILL_TOKEN_REGEX =
   /(^|\s)\p{Sc}(?![0-9][0-9_]*(?:[kKmMbBtT]|[eE][0-9]+)?(?:\s|$))(?=[a-zA-Z0-9:_-]*[a-zA-Z])([a-zA-Z0-9][a-zA-Z0-9:_-]*)(?=\s|$)/gu;
 
 export function* matchInlineSkills(text: string, skills: readonly InlineSkill[]) {
-  const byName = new Map<string, Skill | undefined>();
+  const byName = new Map<string, InlineSkill | undefined>();
   for (const match of text.matchAll(SKILL_TOKEN_REGEX)) {
     const name = match[2] ?? "";
     if (!byName.has(name)) {

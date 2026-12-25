@@ -1448,10 +1448,6 @@ export function deriveMessagesTimelineRows(input: {
     liveSubagentEntryIds,
     completeSupersededReplyEntryIds: completeSupersededReplyIds,
   });
-  const timelineEntryById = new Map<string, TimelineEntry>();
-  if (foldsByAnchorEntryId.size > 0 || supersededFoldsByAnchorEntryId.size > 0) {
-    for (const entry of timelineEntries) timelineEntryById.set(entry.id, entry);
-  }
   const collapsedEntryIds = new Set<string>();
   const collapsedFoldMemberIds = new Set<string>();
   for (const fold of foldsByAnchorEntryId.values()) {

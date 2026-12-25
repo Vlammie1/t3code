@@ -1,7 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { useContext, useEffect, useEffectEvent } from "react";
+import { useContext, useEffect, useEffectEvent, useRef } from "react";
 
 import { environmentThreadShells, threadEnvironment } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
@@ -13,12 +13,12 @@ const migratedThreadKeys = new Set<string>();
 export function useThreadVisitedMigration(): void {
   const registry = useContext(RegistryContext);
   const visitThreadMutation = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
-  let previous: ReadonlyArray<EnvironmentThreadShell> = [];
+  const previousRef = useRef<ReadonlyArray<EnvironmentThreadShell>>([]);
   const migrate = useEffectEvent((threads: ReadonlyArray<EnvironmentThreadShell>) => {
     // Shells are immutable. A row unchanged in place has already been checked; the key
     // set still handles reorders, remote environments and shells recreated on reconnect.
-    const prior = previous;
-    previous = threads;
+    const prior = previousRef.current;
+    previousRef.current = threads;
     for (let index = 0; index < threads.length; index++) {
       const thread = threads[index]!;
       if (thread === prior[index]) continue;

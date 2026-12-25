@@ -1,12 +1,5 @@
 import { resolveTimelineMinimapPreview, type TimelineMinimapItem } from "./timelineMinimapItems";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type MouseEvent,
-  useImperativeHandle,
-  type Ref,
-} from "react";
+import { useEffect, useRef, useState, type MouseEvent, useImperativeHandle, type Ref } from "react";
 import { ChevronDownIcon, ChevronUpIcon } from "~/components/appIcons";
 import { Button } from "../ui/button";
 import {

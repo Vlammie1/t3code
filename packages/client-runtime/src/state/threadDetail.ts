@@ -62,12 +62,15 @@ function queueWorkflowStatesEqual(
     left.isHeld === right.isHeld &&
     left.canSendNow === right.canSendNow &&
     left.canPromoteToSteer === right.canPromoteToSteer &&
-    left.promoteSkipsCompaction === right.promoteSkipsCompaction &&
+    left.canReorder === right.canReorder &&
     left.queuedRuns.length === right.queuedRuns.length &&
     left.queuedRuns.every(
       (queued, index) =>
         queued.run === right.queuedRuns[index]!.run &&
-        queued.message === right.queuedRuns[index]!.message,
+        queued.messageId === right.queuedRuns[index]!.messageId &&
+        queued.text === right.queuedRuns[index]!.text &&
+        queued.attachments === right.queuedRuns[index]!.attachments &&
+        queued.context === right.queuedRuns[index]!.context,
     )
   );
 }
