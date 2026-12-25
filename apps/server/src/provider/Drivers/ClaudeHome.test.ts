@@ -1,3 +1,4 @@
+import * as FileSystem from "effect/FileSystem";
 import * as NodeOS from "node:os";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
