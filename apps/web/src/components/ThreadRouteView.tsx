@@ -4,7 +4,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import ChatView from "./ChatView";
-import { BackgroundThreadContext } from "./chat/backgroundThread";
 import { resolveDraftPromotionNavigationTarget, threadHasStarted } from "./ChatView.logic";
 import { waitForDraftHeroTransition } from "./chat/draftHeroTransition";
 import { SidebarInset } from "./ui/sidebar";
@@ -25,17 +24,8 @@ import {
   type ThreadRouteTarget,
 } from "../threadRoutes";
 
-/**
- * Render in the shared layout to retain ChatView across route swaps; plain server threads remain unkeyed.
- * `background` keeps the thread mounted, inert and in place under Settings or Usage.
- */
-export function ThreadRouteView({
-  target,
-  background = false,
-}: {
-  target: ThreadRouteTarget;
-  background?: boolean;
-}) {
+/** Render in the shared layout to retain ChatView across route swaps; plain server threads remain unkeyed. */
+export function ThreadRouteView({ target }: { target: ThreadRouteTarget }) {
   const navigate = useNavigate();
   const draftId = target.kind === "draft" ? target.draftId : null;
   const draftSession = useComposerDraftStore((store) =>
@@ -121,7 +111,7 @@ export function ThreadRouteView({
   }, [draftSession?.promotedTo, inferredThreadRef]);
 
   useEffect(() => {
-    if (!canonicalThreadRef || background) {
+    if (!canonicalThreadRef) {
       return;
     }
     let cancelled = false;
@@ -138,14 +128,14 @@ export function ThreadRouteView({
     return () => {
       cancelled = true;
     };
-  }, [background, canonicalThreadRef, navigate]);
+  }, [canonicalThreadRef, navigate]);
 
   useEffect(() => {
-    if (background || target.kind !== "draft" || draftSession || canonicalThreadRef) {
+    if (target.kind !== "draft" || draftSession || canonicalThreadRef) {
       return;
     }
     void navigate({ to: "/", replace: true });
-  }, [background, canonicalThreadRef, draftSession, navigate, target.kind]);
+  }, [canonicalThreadRef, draftSession, navigate, target.kind]);
 
   useEffect(() => {
     if (target.kind !== "server" || !bootstrapComplete) {
@@ -154,11 +144,11 @@ export function ThreadRouteView({
     if (renderState === "missing") {
       const { clearPendingFileDropsForThread } = useSidebarPendingFileDropStore.getState();
       clearPendingFileDropsForThread(target.threadRef);
-      if (environmentHasAnyThreads && !background) {
+      if (environmentHasAnyThreads) {
         void navigate({ to: "/", replace: true });
       }
     }
-  }, [background, bootstrapComplete, environmentHasAnyThreads, navigate, renderState, target]);
+  }, [bootstrapComplete, environmentHasAnyThreads, navigate, renderState, target]);
 
   useEffect(() => {
     if (target.kind !== "server" || !serverThreadStarted || !draftThread) {
@@ -193,11 +183,8 @@ export function ThreadRouteView({
   }
 
   return (
-    <SidebarInset
-      className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh"
-      inert={background}
-    >
-      <BackgroundThreadContext value={background}>{view}</BackgroundThreadContext>
+    <SidebarInset className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh">
+      {view}
     </SidebarInset>
   );
 }

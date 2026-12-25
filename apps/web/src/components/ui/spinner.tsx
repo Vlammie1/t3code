@@ -20,6 +20,12 @@ const spinnerVariants = cva("motion-safe:visible-animate-spin", {
   defaultVariants: { tone: "current" },
 });
 
+// Fluent icons force role="img" on a labelled glyph, which hides the loading status.
+function attachStatusSpinner(element: SVGSVGElement | null) {
+  element?.setAttribute("role", "status");
+  return observeVisibleAnimation(element);
+}
+
 function Spinner({
   className,
   size,
@@ -29,9 +35,8 @@ function Spinner({
   return (
     <LoaderCircleIcon
       aria-label="Loading"
-      ref={observeVisibleAnimation}
+      ref={attachStatusSpinner}
       className={cn(spinnerVariants({ size, tone }), className)}
-      role="status"
       {...props}
     />
   );
