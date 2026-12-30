@@ -33,6 +33,7 @@ import * as ElectronShell from "./electron/ElectronShell.ts";
 import * as ElectronTheme from "./electron/ElectronTheme.ts";
 import * as ElectronUpdater from "./electron/ElectronUpdater.ts";
 import * as ElectronWindow from "./electron/ElectronWindow.ts";
+import * as SourceCheckoutUpdater from "./electron/SourceCheckoutUpdater.ts";
 import * as DesktopApp from "./app/DesktopApp.ts";
 import * as DesktopAppActivation from "./app/DesktopAppActivation.ts";
 import * as DesktopWebLinks from "./app/DesktopWebLinks.ts";
@@ -130,6 +131,17 @@ const layerDesktopSshEnvironment = Layer.unwrap(
   }),
 );
 
+const layerUpdater = Layer.unwrap(
+  Effect.gen(function* () {
+    const environment = yield* DesktopEnvironment.DesktopEnvironment;
+    return Option.match(environment.sourceUpdateScript, {
+      onNone: () => ElectronUpdater.layer,
+      onSome: (scriptPath) =>
+        Layer.succeed(ElectronUpdater.ElectronUpdater, SourceCheckoutUpdater.make(scriptPath)),
+    });
+  }),
+);
+
 const layerElectron = Layer.mergeAll(
   ElectronApp.layer,
   ElectronDialog.layer,
@@ -139,7 +151,7 @@ const layerElectron = Layer.mergeAll(
   ElectronSafeStorage.layer,
   ElectronShell.layer,
   ElectronTheme.layer,
-  ElectronUpdater.layer,
+  layerUpdater,
   ElectronWindow.layer,
   DesktopIpc.layer(Electron.ipcMain),
 );

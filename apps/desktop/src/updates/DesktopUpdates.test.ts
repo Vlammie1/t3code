@@ -40,6 +40,32 @@ describe("DesktopUpdates", () => {
     }),
   );
 
+  it.effect("offers updates in a source checkout only when it has an update script", () =>
+    Effect.gen(function* () {
+      const sourceStatus = (script: string | undefined) =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const updates = yield* DesktopUpdates.DesktopUpdates;
+            yield* updates.configure;
+            return (yield* updates.getState).status;
+          }),
+        ).pipe(
+          Effect.provide(
+            makeHarness({
+              isPackaged: false,
+              env: {
+                T3CODE_DESKTOP_MOCK_UPDATES: "false",
+                T3CODE_DESKTOP_SOURCE_UPDATE_SCRIPT: script,
+              },
+            }).layer,
+          ),
+        );
+
+      assert.equal(yield* sourceStatus("/updates/update.mjs"), "idle");
+      assert.equal(yield* sourceStatus(undefined), "disabled");
+    }),
+  );
+
   it.effect("keeps the disabled reason available after configuration and channel changes", () => {
     const harness = makeHarness({ env: { T3CODE_DISABLE_AUTO_UPDATE: "true" } });
     const reason = "Automatic updates are disabled by the T3CODE_DISABLE_AUTO_UPDATE setting.";

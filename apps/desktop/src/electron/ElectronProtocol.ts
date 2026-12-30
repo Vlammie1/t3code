@@ -130,6 +130,8 @@ function registerDesktopSchemePrivilegesSync(): void {
         supportFetchAPI: true,
         corsEnabled: true,
         stream: true,
+        // The built client is immutable between updates, unlike dev-server code.
+        codeCache: process.env.T3CODE_DESKTOP_BUILT_CLIENT === "1",
       },
     },
   ]);

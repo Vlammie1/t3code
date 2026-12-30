@@ -172,9 +172,9 @@ const bootstrap = Effect.gen(function* () {
   const electronProtocol = yield* ElectronProtocol.ElectronProtocol;
   yield* electronProtocol.registerDesktopProtocol({
     scheme: ElectronProtocol.getDesktopScheme(environment.isDevelopment),
-    ...(environment.isDevelopment
-      ? { targetOrigin: Option.getOrThrow(environment.devServerUrl) }
-      : { assetDirectory: environment.clientAssetsDir }),
+    ...(environment.usesBuiltClient
+      ? { assetDirectory: environment.clientAssetsDir }
+      : { targetOrigin: Option.getOrThrow(environment.devServerUrl) }),
     clerkFrontendApiHostname: DesktopClerk.desktopClerkFrontendApiHostname,
   });
   yield* installDesktopIpcHandlers();
@@ -240,7 +240,9 @@ const bootstrap = Effect.gen(function* () {
 
   if (!(yield* Ref.get(state.quitting))) {
     if (settings.wslOnly === true && settings.wslBackendEnabled === true) {
-      yield* desktopWindow.showConnectingSplash;
+      yield* desktopWindow.showConnectingSplash("Connecting to WSL…");
+    } else if (environment.isDevelopment && environment.usesBuiltClient) {
+      yield* desktopWindow.showConnectingSplash("Starting T3 Code…");
     }
     yield* primaryBackend.start;
     yield* logBootstrapInfo("bootstrap backend start requested");

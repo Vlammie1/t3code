@@ -39,6 +39,9 @@ export class DesktopEnvironment extends Context.Service<
     readonly processArch: string;
     readonly isPackaged: boolean;
     readonly isDevelopment: boolean;
+    /** A source checkout used as the everyday app: development profile, built client, no dev server. */
+    readonly usesBuiltClient: boolean;
+    readonly sourceUpdateScript: Option.Option<string>;
     readonly appVersion: string;
     readonly appPath: string;
     readonly resourcesPath: string;
@@ -192,6 +195,8 @@ const make = Effect.fn("desktop.environment.make")(function* (
     processArch: input.processArch,
     isPackaged: input.isPackaged,
     isDevelopment,
+    usesBuiltClient: !isDevelopment || config.builtClient,
+    sourceUpdateScript: input.isPackaged ? Option.none() : config.sourceUpdateScript,
     appVersion: input.appVersion,
     appPath: input.appPath,
     resourcesPath,

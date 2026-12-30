@@ -226,7 +226,8 @@ export const make = DesktopLifecycle.of({
       yield* Effect.yieldNow;
       yield* Ref.set(state.quitting, true);
       yield* requestDesktopShutdownAndWait();
-      if (environment.isDevelopment) {
+      // The dev runner restarts Electron on this code; a built client has no runner.
+      if (!environment.usesBuiltClient) {
         yield* electronApp.exit(75);
         return;
       }

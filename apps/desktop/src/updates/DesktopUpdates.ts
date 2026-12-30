@@ -317,7 +317,9 @@ function getAutoUpdateDisabledReason(args: {
   isDebPackage: boolean;
   disabledByEnv: boolean;
   hasUpdateFeedConfig: boolean;
+  hasSourceUpdateScript: boolean;
 }): string | null {
+  if (args.hasSourceUpdateScript && !args.disabledByEnv) return null;
   if (!args.hasUpdateFeedConfig) {
     return "Automatic updates are not available because no update feed is configured.";
   }
@@ -426,6 +428,7 @@ export const make = Effect.gen(function* () {
         isDebPackage,
         disabledByEnv: config.disableAutoUpdate,
         hasUpdateFeedConfig: hasFeedConfig,
+        hasSourceUpdateScript: Option.isSome(environment.sourceUpdateScript),
       }),
     );
   });
@@ -740,7 +743,10 @@ export const make = Effect.gen(function* () {
         return yield* Effect.gen(function* () {
           yield* writeUpdateRestartMarker;
           const { downloadedVersion } = yield* Ref.get(updateStateRef);
-          if (downloadedVersion !== null) yield* writeInstallRecord(downloadedVersion);
+          // Source checkouts update by commit, so appVersion cannot tell whether one applied.
+          if (downloadedVersion !== null && Option.isNone(environment.sourceUpdateScript)) {
+            yield* writeInstallRecord(downloadedVersion);
+          }
           // Stop pooled backends before quitAndInstall can outrun their scope finalizers.
           const instances = yield* pool.list;
           // stop clears desiredRunning, so retain the recovery set beforehand.
