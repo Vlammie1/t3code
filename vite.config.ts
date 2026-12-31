@@ -918,6 +918,11 @@ export default defineConfig({
         },
       },
       {
+        // The fork's own pages ship in English only.
+        files: ["apps/web/src/components/projects/**"],
+        rules: { "t3code/no-untranslated-copy": "off" },
+      },
+      {
         // The fork's own look has its own stylesheet, redesign.css, instead of Tailwind classes.
         files: ["apps/web/src/redesign/**"],
         rules: { "shadcn/no-unknown-classes": "off", "shadcn/no-raw-colors": "off" },

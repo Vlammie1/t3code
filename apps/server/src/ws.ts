@@ -319,6 +319,7 @@ import { threadWorkspaceRoot } from "./project/threadWorkspaceRoot.ts";
 import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
 import * as ThreadWorkspaceService from "./project/ThreadWorkspaceService.ts";
 import { mutateProjectWithClone } from "./project/ProjectMutation.ts";
+import * as ProjectBriefService from "./project/ProjectBriefService.ts";
 import * as ProjectCloneTracker from "./project/ProjectCloneTracker.ts";
 import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolver.ts";
 import * as WorktreeSetupTracker from "./project/WorktreeSetupTracker.ts";
@@ -3458,6 +3459,7 @@ const layerWsRpc = (
         const projectService = yield* ProjectService.ProjectService;
         const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
         const threadWorkspace = yield* ThreadWorkspaceService.ThreadWorkspaceService;
+        const projectBriefs = yield* ProjectBriefService.ProjectBriefService;
         const threadSearch = yield* ThreadSearch.ThreadSearch;
 
         const providerSessionsV2 = yield* ProviderSessionManager.ProviderSessionManagerV2;
@@ -4686,6 +4688,24 @@ const layerWsRpc = (
           [WS_METHODS.threadsMoveWorkspace]: (input) =>
             threadWorkspace
               .moveWorkspace(input)
+              .pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new OrchestrationDispatchCommandError({ message: cause.message, cause }),
+                ),
+              ),
+          [WS_METHODS.projectsCreateWithBrief]: (input) =>
+            projectBriefs
+              .create(input)
+              .pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new OrchestrationDispatchCommandError({ message: cause.message, cause }),
+                ),
+              ),
+          [WS_METHODS.projectsUpdateBrief]: (input) =>
+            projectBriefs
+              .update(input)
               .pipe(
                 Effect.mapError(
                   (cause) =>

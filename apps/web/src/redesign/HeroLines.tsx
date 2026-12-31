@@ -33,6 +33,11 @@ function Words(props: { text: string; from: number; leaving: boolean }) {
     ));
 }
 
+/** The same title without rotation, for a chat that has no project. */
+export function HeroTitle({ children }: { children: ReactNode }) {
+  return <h1 className="hero-lines">{children}</h1>;
+}
+
 export function HeroLines({ children }: { children: ReactNode }) {
   const rootRef = useRef<HTMLHeadingElement>(null);
   const projectRef = useRef<HTMLSpanElement>(null);

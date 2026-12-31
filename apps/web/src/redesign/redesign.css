@@ -365,7 +365,7 @@
   background: var(--sidebar-border);
 }
 .sidebar-new-chat,
-.sidebar-project > button:first-child {
+.sidebar-project > a {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -394,10 +394,10 @@
 }
 .sidebar-new-chat:hover,
 .sidebar-project:hover,
-.sidebar-project[data-active] {
+.sidebar-project:has([data-active]) {
   background: var(--sidebar-row-hover);
 }
-.sidebar-project > button:first-child > :first-child {
+.sidebar-project > a > :first-child {
   transition: transform 260ms cubic-bezier(0.3, 1.5, 0.4, 1);
 }
 .sidebar-project:hover > button:first-child > :first-child {
@@ -520,4 +520,234 @@
 
 .effort-level {
   animation: hero-word-in 260ms cubic-bezier(0.22, 0.8, 0.2, 1);
+}
+
+.sidebar-projects-restore {
+  display: flex;
+  align-items: center;
+}
+.status-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 10px 5px;
+  list-style: none;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--sidebar-foreground);
+}
+.status-group svg {
+  width: 15px;
+  height: 15px;
+  color: var(--info);
+}
+.status-group[data-group="attention"] svg {
+  color: var(--warning);
+}
+.status-group[data-group="finished"] svg {
+  color: var(--success);
+}
+.status-group span {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--sidebar-muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Third panel: images, files and facts of the open chat. */
+.side-panel {
+  display: none;
+  position: relative;
+  flex: none;
+  flex-direction: column;
+  min-height: 0;
+  max-height: calc(100dvh - 2 * var(--redesign-gap));
+  margin-inline-start: var(--redesign-gap);
+  border: 1px solid var(--border);
+  border-radius: var(--redesign-radius);
+  background: var(--background);
+  font-size: 0.8125rem;
+}
+@media (min-width: 1180px) {
+  .side-panel {
+    display: flex;
+  }
+  [data-slot="sidebar-inset"]:has(.side-panel) {
+    border-color: transparent !important;
+    border-radius: 0 !important;
+    background: transparent;
+  }
+  :has(> .side-panel) {
+    background: transparent;
+  }
+  :has(> .side-panel) > :first-child {
+    border: 1px solid var(--border);
+    border-radius: var(--redesign-radius);
+    background: var(--background);
+    overflow: clip;
+  }
+  /* The overview replaces the floating details card and its switches. */
+  :has(> .side-panel) [aria-label="Toggle thread details panel"],
+  :has(> .side-panel) [aria-label="Toggle terminal drawer"],
+  :has(> .side-panel) [data-thread-details-card] {
+    display: none;
+  }
+}
+.side-resize {
+  position: absolute;
+  inset-block: 0;
+  left: -9px;
+  z-index: 5;
+  width: 14px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.side-resize::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 5px;
+  width: 3px;
+  height: 44px;
+  margin-top: -22px;
+  border-radius: 9px;
+  background: var(--muted-foreground);
+  opacity: 0.4;
+  transition:
+    height 200ms,
+    margin 200ms,
+    opacity 200ms;
+}
+.side-resize:hover::after {
+  height: 90px;
+  margin-top: -45px;
+  opacity: 0.9;
+}
+.side-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--workspace-topbar-height);
+  padding: 0 44px 0 10px;
+}
+.side-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 9px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition:
+    background 160ms,
+    color 160ms;
+}
+.side-tabs svg {
+  width: 16px;
+  height: 16px;
+}
+.side-tabs button:hover {
+  color: var(--foreground);
+}
+.side-tabs button[data-active] {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.side-tabs button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.side-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 0 12px 14px;
+}
+.side-images {
+  height: 330px;
+  margin: 0 -10px;
+}
+.side-section {
+  padding: 12px 0 4px;
+  border-top: 1px solid var(--border);
+}
+.side-section:first-child {
+  border-top: 0;
+}
+.side-section h3 {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 8px 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.side-section h3 span,
+.side-section p {
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.side-section p {
+  padding: 2px 8px 8px;
+}
+.side-section > button,
+.side-section > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 31px;
+  padding: 0 8px;
+  border-radius: 9px;
+  color: var(--muted-foreground);
+}
+.side-section > button {
+  cursor: pointer;
+}
+.side-section > button:hover {
+  background: var(--card);
+  color: var(--foreground);
+}
+.side-section svg {
+  width: 16px;
+  height: 16px;
+}
+.side-section > :is(button, div) > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.side-section b,
+.side-section u,
+.side-section em {
+  font-style: normal;
+  font-weight: 500;
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+}
+.side-section b {
+  color: var(--success);
+}
+.side-section u {
+  color: var(--error-foreground);
+}
+.side-section em {
+  color: var(--foreground);
+}
+
+/* A new chat is only the question, the box and the fox. */
+[data-slot="sidebar-inset"]:has(.hero-lines)
+  :is(
+    [aria-label="Toggle thread details panel"],
+    [aria-label="Toggle terminal drawer"],
+    [aria-label="Toggle right panel"],
+    [data-thread-details-card],
+    div:has(> * [data-thread-details-block-id]):not(:has(.hero-lines))
+  ) {
+  display: none !important;
 }

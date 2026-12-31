@@ -1,4 +1,10 @@
 import { SidebarProjects } from "../redesign/SidebarProjects";
+import {
+  sortByStatusGroup,
+  type StatusGroup,
+  StatusGroupHeader,
+  statusGroupOf,
+} from "../redesign/statusGroups";
 import { isEditableFocused } from "../lib/editableFocus";
 import { isScopedSelectAllEvent } from "../lib/selectAll";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -857,7 +863,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     draggableThreadKeys,
     activeThreads:
       optimisticDrop?.section !== "active" || optimisticDrop.order === null
-        ? partition.activeThreads
+        ? sortByStatusGroup(partition.activeThreads)
         : orderItemsByPreferredIds({
             items: partition.activeThreads,
             preferredIds: optimisticDrop.order,
@@ -3936,11 +3942,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             />
             {isSearchingThreads ? null : (
               <SidebarProjects
-                projects={scopeGroups}
-                activeKeys={projectScopeKeys}
                 newThreadDisabled={projects.length === 0}
                 onNewThread={handleNewThreadClick}
-                onToggle={toggleProjectScopeKey}
               />
             )}
             {scopedProjectGroups.length > 0 && !showEmptyState ? (
@@ -4305,6 +4308,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         onFileDropDraft={handleFileDrop}
                       />,
                     ];
+                    let lastStatusGroup: StatusGroup | null = null;
                     for (const item of sidebarListItems) {
                       if (item.kind === "group") {
                         const outline = groupOutlines.get(item.key);
@@ -4392,8 +4396,26 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       if (item.kind === "thread") {
                         // Folders draw active rows in their own place below.
                         if (projectFolders !== null && item.section === "active") continue;
-                        if (!item.hidden)
-                          items.push(renderThreadRow(threadByKey.get(item.key)!, item.section));
+                        if (!item.hidden) {
+                          const thread = threadByKey.get(item.key)!;
+                          if (item.section === "active") {
+                            const group = statusGroupOf(thread);
+                            if (group !== lastStatusGroup) {
+                              lastStatusGroup = group;
+                              items.push(
+                                <StatusGroupHeader
+                                  key={`status-group:${group}`}
+                                  group={group}
+                                  count={
+                                    activeThreads.filter((entry) => statusGroupOf(entry) === group)
+                                      .length
+                                  }
+                                />,
+                              );
+                            }
+                          }
+                          items.push(renderThreadRow(thread, item.section));
+                        }
                         continue;
                       }
                       if (projectFolders !== null && item.marker === "active-placeholder") {

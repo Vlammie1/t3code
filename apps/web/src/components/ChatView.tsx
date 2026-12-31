@@ -1,4 +1,5 @@
 import { Mascot } from "../redesign/Mascot";
+import { SidePanel } from "../redesign/SidePanel";
 import { UsageStrip } from "../redesign/UsageStrip";
 import {
   composerRequiresModifier,
@@ -4969,6 +4970,21 @@ export default function ChatView(props: ChatViewProps) {
         ) : null}
       </div>
 
+      {!rightPanelPresent && isServerThread && activeThreadRef && !embedded ? (
+        <SidePanel
+          threadRef={activeThreadRef}
+          workspaceRoot={activeWorkspaceRoot}
+          summaries={turnDiffSummaries}
+          branch={activeThread?.branch ?? null}
+          contextPercent={activeContextWindow?.usedPercentage ?? null}
+          turnCount={turnDiffSummaries.filter((summary) => summary.files.length > 0).length}
+          browserAvailable={canOperatePreview && browserAvailable}
+          onFiles={addFilesSurfaceStable}
+          onBrowser={() => createBrowserSurface()}
+          onChanges={addDiffSurfaceStable}
+          onTerminal={addTerminalSurfaceStable}
+        />
+      ) : null}
       {rightPanelPresent && activeThreadRef && !embedded ? (
         <ChatRightPanel
           ref={rightPanelTabsRef}

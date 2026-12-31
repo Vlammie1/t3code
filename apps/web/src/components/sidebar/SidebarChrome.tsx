@@ -1,6 +1,7 @@
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
+  BriefcaseIcon,
   ChartNoAxesColumnIcon,
   SettingsIcon,
   GiftIcon,
@@ -277,6 +278,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     void navigate({ to: "/settings" });
   };
 
+  const handleProjectsClick = () => {
+    closeMobileSidebar();
+    void navigate({ to: "/projects" });
+  };
+
   const handleUsageClick = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -322,6 +328,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             }
             label={gt`Settings`}
             onClick={handleSettingsClick}
+          />
+          <SidebarUtilityItem
+            icon={<BriefcaseIcon />}
+            label={gt`Projects`}
+            onClick={handleProjectsClick}
           />
           {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
             <SidebarUtilityItem

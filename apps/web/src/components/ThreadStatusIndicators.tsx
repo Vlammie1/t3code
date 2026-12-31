@@ -1209,7 +1209,7 @@ export function ThreadWorktreeIndicator({
   );
 }
 
-function ThreadStatusLabel({ status }: { status: ThreadStatusPill }) {
+export function ThreadStatusLabel({ status }: { status: ThreadStatusPill }) {
   const m = useMessages();
   const label = m(status.label);
   return (

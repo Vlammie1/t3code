@@ -1,16 +1,13 @@
 import { useGT } from "gt-react";
 import { PlusIcon, XIcon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { useState, type MouseEvent } from "react";
 
-import { ProjectFavicon, type ProjectFaviconProject } from "../components/ProjectFavicon";
+import { ProjectFavicon } from "../components/ProjectFavicon";
+import { useBriefedProjects } from "../state/projectBriefs";
 
 const MAX_PROJECTS = 5;
 const HIDDEN_KEY = "t3code:redesign:hidden-projects";
-
-interface ProjectEntry extends ProjectFaviconProject {
-  readonly projectKey: string;
-  readonly displayName: string;
-}
 
 function readHidden(): readonly string[] {
   try {
@@ -21,23 +18,19 @@ function readHidden(): readonly string[] {
   }
 }
 
-/** New chat plus the five projects used last; a hidden one makes room for the next. */
+/** New chat plus up to five projects with a goal; a hidden one makes room for the next. */
 export function SidebarProjects(props: {
-  projects: ReadonlyArray<ProjectEntry>;
-  activeKeys: ReadonlyArray<string>;
   newThreadDisabled: boolean;
   onNewThread: (event: MouseEvent) => void;
-  onToggle: (projectKey: string) => void;
 }) {
   const gt = useGT();
+  const projects = useBriefedProjects().map(({ project }) => project);
   const [hidden, setHidden] = useState(readHidden);
   const save = (next: readonly string[]) => {
     localStorage.setItem(HIDDEN_KEY, JSON.stringify(next));
     setHidden(next);
   };
-  const shown = props.projects
-    .filter((project) => !hidden.includes(project.projectKey))
-    .slice(0, MAX_PROJECTS);
+  const shown = projects.filter((project) => !hidden.includes(project.id)).slice(0, MAX_PROJECTS);
   return (
     <div className="sidebar-projects">
       <button
@@ -49,28 +42,33 @@ export function SidebarProjects(props: {
         <PlusIcon />
         {gt`New chat`}
       </button>
-      {shown.length > 0 ? <hr /> : null}
+      <hr />
       {shown.map((project) => (
-        <div
-          key={project.projectKey}
-          className="sidebar-project"
-          data-active={props.activeKeys.includes(project.projectKey) || undefined}
-        >
-          <button type="button" onClick={() => props.onToggle(project.projectKey)}>
+        <div key={project.id} className="sidebar-project">
+          <Link
+            to="/projects/$environmentId/$projectId"
+            params={{ environmentId: project.environmentId, projectId: project.id }}
+            activeProps={{ "data-active": true }}
+          >
             <ProjectFavicon project={project} className="size-[18px]" />
-            <span>{project.displayName.split("/").at(-1)}</span>
-          </button>
+            <span>{project.title}</span>
+          </Link>
           <button
             type="button"
             className="sidebar-project-hide"
-            aria-label={gt`Hide ${{ project: project.displayName }}`}
-            onClick={() => save([...hidden, project.projectKey])}
+            aria-label={gt`Hide ${{ project: project.title }}`}
+            onClick={() => save([...hidden, project.id])}
           >
             <XIcon />
           </button>
         </div>
       ))}
-      {props.projects.some((project) => hidden.includes(project.projectKey)) ? (
+      {shown.length < MAX_PROJECTS ? (
+        <Link to="/projects" className="sidebar-projects-restore">
+          {gt`Add project`}
+        </Link>
+      ) : null}
+      {projects.some((project) => hidden.includes(project.id)) ? (
         <button type="button" className="sidebar-projects-restore" onClick={() => save([])}>
           {gt`Show hidden projects`}
         </button>
