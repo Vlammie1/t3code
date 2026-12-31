@@ -20,7 +20,7 @@ export function resolveSidebarStageBackdropVariant(
   if (mode !== "artwork") return null;
   const normalized = stageLabel.trim().toLowerCase();
   if (normalized === "nightly") return "nightly";
-  if (normalized === "dev") return "dev";
+  // The fork always runs a dev build, whose blue artwork clashes with the brown panels.
   return null;
 }
 

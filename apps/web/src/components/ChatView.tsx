@@ -1,3 +1,5 @@
+import { Mascot } from "../redesign/Mascot";
+import { UsageStrip } from "../redesign/UsageStrip";
 import {
   composerRequiresModifier,
   composerShortcutEmpty,
@@ -3145,16 +3147,16 @@ export default function ChatView(props: ChatViewProps) {
   const resumeCompactionAvailable = useDeadlinePassed(resumeCompactionDeadlineMs);
   const resumeCompactionTokens =
     activeContextWindow && resumeCompactionAvailable ? activeContextWindow.usedTokens : null;
-  const [fullHistoryThreadKeys, setFullHistoryThreadKeys] = useState<ReadonlySet<string>>(
+  const [compactFirstThreadKeys, setCompactFirstThreadKeys] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  const keepFullHistory = fullHistoryThreadKeys.has(routeThreadKey);
+  const keepFullHistory = !compactFirstThreadKeys.has(routeThreadKey);
   const setKeepFullHistory = (threadKey: string, keep: boolean) => {
-    setFullHistoryThreadKeys((current) => {
-      if (current.has(threadKey) === keep) return current;
+    setCompactFirstThreadKeys((current) => {
+      if (current.has(threadKey) !== keep) return current;
       const next = new Set(current);
-      if (keep) next.add(threadKey);
-      else next.delete(threadKey);
+      if (keep) next.delete(threadKey);
+      else next.add(threadKey);
       return next;
     });
   };
@@ -4528,6 +4530,13 @@ export default function ChatView(props: ChatViewProps) {
                       onOpenThread={onOpenRelatedThreadStable}
                     />
                     <div className="relative">
+                      {isDraftHeroState ? <Mascot /> : null}
+                      {isDraftHeroState ? null : (
+                        <UsageStrip
+                          provider={activeProviderStatus}
+                          onOpen={() => void openUsageLimits()}
+                        />
+                      )}
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host
                           inert={queuedRunEdit.isSaving}

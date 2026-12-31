@@ -1,0 +1,523 @@
+/* The fork's look, kept apart from index.css so upstream updates merge cleanly. */
+:root.dark:not([data-theme-id]),
+:root.dark:not([data-theme-id]) [data-app-sidebar] {
+  --background: #1d130e;
+  --app-chrome-background: #1d130e;
+  --card: #291c15;
+  --surface-raised: #291c15;
+  --popover: #2a1c15;
+  --foreground: #efe5dc;
+  --card-foreground: #efe5dc;
+  --popover-foreground: #efe5dc;
+  --primary: #cf6a48;
+  --primary-foreground: #fff6ef;
+  --ring: #e8dbcd;
+  --secondary: #291c15;
+  --muted: #291c15;
+  --muted-foreground: #b09d8f;
+  --accent: #35251c;
+  --accent-foreground: #fff6ef;
+  --border: rgb(255 232 214 / 8%);
+  --input: rgb(255 232 214 / 13%);
+  --info: #86aaa4;
+  --info-foreground: #a5c4bf;
+  --success: #a3b581;
+  --success-foreground: #b9c795;
+  --warning: #dcae66;
+  --warning-foreground: #e6c084;
+  --update: #dcae66;
+  --update-foreground: #e6c084;
+  --error: #d9694c;
+  --error-foreground: #ec9272;
+  --message-surface: #35251c;
+  --message-action: #e8dbcd;
+  --message-action-foreground: #1b110c;
+  --message-action-hover: #fff6ef;
+  --code-background: #130c08;
+  --terminal-background: #130c08;
+  --sidebar: #1d130e;
+  --sidebar-foreground: #efe5dc;
+  --sidebar-muted-foreground: #b09d8f;
+  --sidebar-control-surface: #291c15;
+  --sidebar-row-hover: #291c15;
+  --sidebar-row-active: #35251c;
+  --sidebar-row-selected: #35251c;
+  --sidebar-border: rgb(255 232 214 / 8%);
+  --redesign-canvas: #110a07;
+  --redesign-brass: #dcae66;
+}
+
+:root {
+  --redesign-canvas: #e9e0d8;
+  --redesign-brass: #a8742a;
+  --redesign-gap: 8px;
+  --redesign-radius: 18px;
+}
+
+.pixel-icon {
+  flex-shrink: 0;
+}
+
+/* New chat: rotating lines and the fox. */
+.hero-lines {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  column-gap: 0.27em;
+  margin-bottom: 3.25rem;
+  font:
+    400 2.1rem/1.3 ui-serif,
+    "Iowan Old Style",
+    Charter,
+    "Source Serif 4",
+    Georgia,
+    serif;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+}
+.hero-project {
+  display: inline-flex;
+  align-items: baseline;
+  color: var(--redesign-brass);
+}
+.hero-project .hero-word {
+  color: var(--foreground);
+}
+.hero-word {
+  display: inline-block;
+  animation: hero-word-in 520ms cubic-bezier(0.22, 0.8, 0.2, 1) both;
+}
+.hero-word[data-leaving] {
+  animation: hero-word-out 260ms cubic-bezier(0.5, 0, 0.9, 0.4) both;
+}
+@keyframes hero-word-in {
+  from {
+    transform: translateY(0.55em);
+    opacity: 0;
+    filter: blur(7px);
+  }
+}
+@keyframes hero-word-out {
+  to {
+    transform: translateY(-0.5em);
+    opacity: 0;
+    filter: blur(7px);
+  }
+}
+
+.mascot {
+  position: absolute;
+  bottom: 100%;
+  z-index: 30;
+  width: 76px;
+  height: 62px;
+  cursor: pointer;
+  outline: none;
+  transition: right 1.5s steps(14);
+}
+.mascot-window {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.mascot-window svg {
+  position: absolute;
+  bottom: -6px;
+  left: 2px;
+  transform-origin: 50% 100%;
+  transition: transform 400ms cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+.mascot-paw {
+  position: absolute;
+  bottom: -5px;
+  left: 10px;
+  width: 16px;
+  height: 9px;
+  background: #cf6a48;
+  box-shadow: inset 0 0 0 0 transparent;
+}
+.mascot-paw + .mascot-paw {
+  left: 54px;
+}
+.mascot-eyes {
+  transform: translate(var(--look-x, 0), var(--look-y, 0));
+  transition: transform 120ms;
+}
+.mascot-lid {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot-blink 4.6s steps(1) infinite;
+}
+.mascot[data-mood="typing"] .mascot-window svg {
+  transform: translateY(13px);
+}
+.mascot[data-mood="asleep"] .mascot-window svg {
+  transform: translateY(10px);
+}
+.mascot[data-mood="asleep"] .mascot-lid {
+  animation: none;
+  transform: scaleY(0.2);
+}
+.mascot[data-mood="happy"] .mascot-window svg {
+  transform: translateY(-7px);
+}
+.mascot[data-walking] .mascot-window svg {
+  animation: mascot-walk 250ms steps(2) 6;
+}
+.mascot-heart {
+  position: absolute;
+  top: -6px;
+  left: 29px;
+  color: var(--redesign-brass);
+  opacity: 0;
+}
+.mascot[data-mood="happy"] .mascot-heart {
+  animation: mascot-heart 900ms ease-out;
+}
+@keyframes mascot-blink {
+  0%,
+  95% {
+    transform: none;
+  }
+  96%,
+  99% {
+    transform: scaleY(0.12);
+  }
+}
+@keyframes mascot-walk {
+  50% {
+    transform: translateY(-4px) rotate(-2deg);
+  }
+}
+@keyframes mascot-heart {
+  20% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(10px, -28px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot,
+  .mascot *,
+  .hero-word {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Three separate panels on a darker canvas. */
+@media (min-width: 768px) {
+  html,
+  body {
+    background: var(--redesign-canvas);
+  }
+  [data-slot="sidebar-container"] {
+    padding: var(--redesign-gap) 0 var(--redesign-gap) var(--redesign-gap);
+    border: 0 !important;
+  }
+  [data-slot="sidebar-inner"],
+  [data-slot="sidebar-inset"]:not(:has([data-preview-panel-mode="inline"])),
+  [data-slot="sidebar-inset"] :has(> [data-preview-panel-mode="inline"]) > :first-child,
+  [data-preview-panel-mode="inline"] {
+    border: 1px solid var(--border) !important;
+    border-radius: var(--redesign-radius);
+    overflow: clip;
+  }
+  [data-slot="sidebar-inset"] {
+    margin: var(--redesign-gap);
+    background-image: none;
+  }
+  [data-slot="sidebar-inset"]:has([data-preview-panel-mode="inline"]) {
+    background: transparent;
+  }
+  [data-slot="sidebar-inset"] :has(> [data-preview-panel-mode="inline"]) {
+    background: transparent;
+  }
+  [data-slot="sidebar-inset"] :has(> [data-preview-panel-mode="inline"]) > :first-child {
+    background: var(--background);
+  }
+  [data-preview-panel-mode="inline"] {
+    margin-inline-start: var(--redesign-gap);
+  }
+  [data-slot="sidebar-inset"],
+  [data-slot="sidebar-inset"] > * {
+    max-height: calc(100dvh - 2 * var(--redesign-gap));
+  }
+}
+
+/* Composer: a warm solid box with a lit top edge. */
+:root.dark:not([data-theme-id]) [data-slot="composer-shell"] {
+  --chat-composer-glass-surface: #2b1e17;
+  --chat-composer-outline: rgb(255 236 220 / 10%);
+  --glass-opacity: 94%;
+  --glass-blur: 10px;
+}
+[data-slot="composer-shell"]::before,
+[data-slot="composer-host"],
+[data-slot="composer-host"]::before,
+[data-slot="composer-host"]::after,
+[data-chat-composer-main-surface],
+[data-chat-composer-surface] {
+  border-radius: 20px !important;
+}
+[data-slot="composer-host"] {
+  box-shadow: inset 0 1px 0 rgb(255 240 228 / 9%) !important;
+}
+[data-chat-composer-form] [data-composer-shortcut="composer.mode"] {
+  display: none;
+}
+/* The model sits beside the plus; voice and send stay on the right. */
+[data-chat-composer-actions="right"] {
+  flex: 1 1 0%;
+}
+[data-chat-composer-controls="footer"] {
+  margin-inline-end: auto;
+}
+[data-chat-composer-controls="footer"] {
+  flex: 1 1 0%;
+  justify-content: flex-start !important;
+}
+/* Checkout and branch live in the thread details; the box stands on its own. */
+[data-slot="composer-context-strip"] {
+  display: none;
+}
+
+.hero-project button {
+  color: var(--redesign-brass) !important;
+  text-decoration: underline dotted 2px color-mix(in srgb, var(--redesign-brass) 55%, transparent);
+  text-underline-offset: 8px;
+  transition: text-decoration-color 200ms;
+}
+.hero-project button:hover {
+  text-decoration-color: currentcolor;
+}
+.hero-project button :is(span, bdi)::first-letter,
+.hero-project button::first-letter {
+  text-transform: uppercase;
+}
+
+/* An opened tool group reads as one card with a line per step. */
+[data-tool-group-scroll] {
+  border: 1px solid var(--border);
+  border-radius: 14px !important;
+  background: rgb(0 0 0 / 14%);
+}
+[data-tool-group-scroll] [data-v2-item-type] {
+  border-radius: 0;
+  padding: 5px 10px;
+  box-shadow: 0 1px 0 var(--border);
+}
+[data-tool-group-scroll] [data-v2-item-type]:hover {
+  background: rgb(255 232 214 / 4%);
+}
+
+:root {
+  --font-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+/* Buttons are keycaps: a solid lip that gives way when pressed. */
+[aria-label="Submit message"],
+[data-slot="button"][class*="bg-primary"] {
+  border-radius: 9px !important;
+  background: #e8dbcd !important;
+  color: #1b110c !important;
+  box-shadow: 0 3px 0 #8d7b6b !important;
+  transition:
+    transform 90ms,
+    box-shadow 90ms,
+    background 200ms,
+    color 200ms;
+}
+[aria-label="Submit message"] {
+  width: 36px !important;
+  height: 31px !important;
+  margin-bottom: 3px;
+}
+[aria-label="Submit message"]:disabled {
+  background: #3a2a21 !important;
+  color: #988476 !important;
+  box-shadow: 0 3px 0 #150d09 !important;
+  opacity: 1 !important;
+}
+[aria-label="Submit message"]:not(:disabled):hover,
+[data-slot="button"][class*="bg-primary"]:not(:disabled):hover {
+  background: #cf6a48 !important;
+  color: #fff8f2 !important;
+}
+[aria-label="Submit message"]:not(:disabled):active,
+[data-slot="button"][class*="bg-primary"]:not(:disabled):active {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 #8d7b6b !important;
+}
+
+/* Sidebar: new chat, projects, then chats. */
+.sidebar-projects {
+  padding: 6px 0 2px;
+  font-size: 0.875rem;
+}
+.sidebar-projects hr {
+  height: 1px;
+  margin: 8px 10px;
+  border: 0;
+  background: var(--sidebar-border);
+}
+.sidebar-new-chat,
+.sidebar-project > button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 11px;
+  color: var(--sidebar-foreground);
+  cursor: pointer;
+}
+.sidebar-new-chat {
+  font-weight: 600;
+}
+.sidebar-new-chat svg {
+  width: 18px;
+  height: 18px;
+  transition: transform 350ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.sidebar-new-chat:hover svg {
+  transform: rotate(90deg);
+}
+.sidebar-project {
+  position: relative;
+  border-radius: 11px;
+  transition: background 160ms;
+}
+.sidebar-new-chat:hover,
+.sidebar-project:hover,
+.sidebar-project[data-active] {
+  background: var(--sidebar-row-hover);
+}
+.sidebar-project > button:first-child > :first-child {
+  transition: transform 260ms cubic-bezier(0.3, 1.5, 0.4, 1);
+}
+.sidebar-project:hover > button:first-child > :first-child {
+  transform: scale(1.12) rotate(-4deg);
+}
+.sidebar-project span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-project span:last-child::first-letter {
+  text-transform: uppercase;
+}
+.sidebar-project-hide {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: var(--sidebar-muted-foreground);
+  opacity: 0;
+  cursor: pointer;
+}
+.sidebar-project-hide svg {
+  width: 12px;
+  height: 12px;
+}
+.sidebar-project:hover .sidebar-project-hide,
+.sidebar-project-hide:focus-visible {
+  opacity: 1;
+}
+[data-app-sidebar] .isolate:has(input) > div:first-child {
+  border-radius: 99px;
+  background: var(--sidebar-row-hover);
+  padding-inline: 12px;
+}
+[data-app-sidebar] [aria-label="New thread"] {
+  display: none;
+}
+[data-testid="sidebar-row-card"],
+[data-testid="sidebar-row-slim"] {
+  border-radius: 12px !important;
+}
+
+/* Session and weekly use, on one quiet line. */
+.usage-strip {
+  display: flex;
+  gap: 22px;
+  width: 100%;
+  padding: 0 18px 9px;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.usage-meter {
+  display: flex;
+  flex: 1 1 0%;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.usage-meter b {
+  font-weight: 600;
+  color: var(--foreground);
+}
+.usage-bar {
+  position: relative;
+  flex: 1 1 0%;
+  min-width: 2rem;
+  height: 5px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--redesign-brass) 17%, transparent);
+}
+.usage-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 9px;
+  background: var(--primary);
+  transition: width 500ms ease-out;
+}
+.usage-meter + .usage-meter .usage-bar i {
+  background: var(--redesign-brass);
+}
+.usage-meter[data-level] .usage-bar i {
+  background: var(--error);
+}
+.usage-bar u {
+  position: absolute;
+  inset-block: -2px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--foreground);
+  opacity: 0.6;
+}
+
+.sidebar-projects-restore {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 0.75rem;
+  color: var(--sidebar-muted-foreground);
+  cursor: pointer;
+}
+.sidebar-projects-restore:hover {
+  color: var(--sidebar-foreground);
+}
+[data-slot="button"][class*="bg-primary"] {
+  border-color: transparent !important;
+}
+/* The window controls sit inside the panels, level with their titles. */
+@media (min-width: 768px) {
+  :root {
+    --workspace-controls-top: var(--redesign-gap);
+    --workspace-controls-left: calc(env(safe-area-inset-left) + 1.25rem);
+  }
+}
+
+.effort-level {
+  animation: hero-word-in 260ms cubic-bezier(0.22, 0.8, 0.2, 1);
+}

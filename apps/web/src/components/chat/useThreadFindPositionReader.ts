@@ -59,6 +59,7 @@ export function useThreadFindPositionReader({
             runlessWorkActive,
             toolCallVisibility,
             foldBackgroundUpdates,
+            foldFinishedTurns: false,
           },
           m,
         );

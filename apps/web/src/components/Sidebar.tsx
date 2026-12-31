@@ -1,3 +1,4 @@
+import { SidebarProjects } from "../redesign/SidebarProjects";
 import { isEditableFocused } from "../lib/editableFocus";
 import { isScopedSelectAllEvent } from "../lib/selectAll";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -3933,6 +3934,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               searchHighlight={searchHighlight}
               onClearSearch={clearThreadSearch}
             />
+            {isSearchingThreads ? null : (
+              <SidebarProjects
+                projects={scopeGroups}
+                activeKeys={projectScopeKeys}
+                newThreadDisabled={projects.length === 0}
+                onNewThread={handleNewThreadClick}
+                onToggle={toggleProjectScopeKey}
+              />
+            )}
             {scopedProjectGroups.length > 0 && !showEmptyState ? (
               <div className="mt-1 flex px-2">
                 <SharedTooltipTrigger

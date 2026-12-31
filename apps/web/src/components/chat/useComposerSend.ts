@@ -1815,7 +1815,7 @@ export function useComposerSend(input: ComposerSendInput) {
           );
         }
         // Like the fresh-session arm, a toggle made during this send belongs to the next message.
-        if (keepFullHistory) setKeepFullHistory(routeThreadKey, false);
+        if (!keepFullHistory) setKeepFullHistory(routeThreadKey, true);
         if (freshArm !== undefined) disarmFreshSession(routeThreadKey, freshArm);
         clearUsageLimitsFor(routeThreadKey);
         if (turnUsesAttachmentUploads) {

@@ -47,17 +47,9 @@ export type DefaultStoredSidebarRowLayout = Readonly<
 // The card as it looked before rows could be arranged, so nobody's sidebar changes until they edit
 // it. Running subagents is new; it only shows while a thread runs some.
 export const DEFAULT_STORED_SIDEBAR_ROW_LAYOUT: DefaultStoredSidebarRowLayout = {
-  top: ["projectIcon", "projectName", "spacer", "time"],
-  middle: ["title"],
-  bottom: [
-    "environment:wide",
-    "spacer",
-    "terminals",
-    "subagents",
-    "pullRequest",
-    "issues",
-    "agents",
-  ],
+  top: ["projectIcon", "projectName", "spacer", "agents", "time"],
+  middle: ["title", "terminals", "subagents", "pullRequest"],
+  bottom: [],
   hidden: ["branch:wide"],
 };
 

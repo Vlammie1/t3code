@@ -811,11 +811,13 @@ export function WorkGroupToggleTimelineRow({
 }) {
   const ctx = use(TimelineRowCtx);
   const serverIcon = useMcpServerIcon(row.toolSourceKey);
+  const kindIcons = [...new Set(row.summaryKinds.map(toolGroupSummaryIconName))];
   return (
     <WorkGroupHeader
       label={row.summary}
-      iconName={row.toolSurface ?? toolGroupSummaryIconName(row.summaryKind)}
+      iconName={row.toolSurface ?? kindIcons[0] ?? toolGroupSummaryIconName(row.summaryKind)}
       toolIcon={row.toolIcon ?? serverIcon}
+      extraIconNames={row.toolSurface ? [] : kindIcons.slice(1)}
       failed={row.hasFailure}
       expanded={row.expanded}
       createdAt={row.createdAt}
@@ -829,6 +831,8 @@ function WorkGroupHeader(props: {
   label: string;
   iconName: WorkEntryIconName;
   toolIcon?: ToolActivityIcon | undefined;
+  /** The other sorts of work in the group, shown after the label's own icon. */
+  extraIconNames?: ReadonlyArray<WorkEntryIconName>;
   failed?: boolean | undefined;
   expanded: boolean;
   createdAt: string;
@@ -849,7 +853,27 @@ function WorkGroupHeader(props: {
           muted
         />
       }
-      label={<span className="block truncate">{props.label}</span>}
+      label={
+        <span className="flex min-w-0 items-center gap-1.5">
+          {props.extraIconNames?.map((name) => (
+            <ToolActivityIconView
+              key={name}
+              icon={undefined}
+              fallbackName={name}
+              className="size-4 shrink-0 text-icon-muted"
+              muted
+            />
+          ))}
+          <span className="truncate">{props.label}</span>
+          <ChevronRightIcon
+            aria-hidden
+            className={cn(
+              "size-3 shrink-0 text-icon-muted transition-transform duration-200",
+              props.expanded && "rotate-90",
+            )}
+          />
+        </span>
+      }
       trailing={
         <TimelineRowTimestamp createdAt={props.createdAt} timestampFormat={props.timestampFormat} />
       }

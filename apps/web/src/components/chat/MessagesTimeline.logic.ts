@@ -663,6 +663,8 @@ type MessagesTimelineRowContent =
       expanded: boolean;
       summary: string;
       summaryKind: ToolGroupSummaryKind;
+      /** One kind per sort of work in the group, in the order it was done. */
+      summaryKinds: ReadonlyArray<ToolGroupSummaryKind>;
       toolSurface?: WorkLogEntry["toolSurface"];
       toolIcon?: WorkLogEntry["toolIcon"];
       /** The group's tool source, so a client can show an icon the provider didn't send. */
@@ -1491,8 +1493,10 @@ function deriveTurnFolds(input: {
   liveSubagentEntryIds: ReadonlySet<string>;
   replies: ReturnType<typeof deriveFoldReplies>;
   foldBackgroundUpdates: boolean;
+  foldFinishedTurns?: boolean | undefined;
   resolve: MessageResolver;
 }): ReadonlyMap<string, TurnFold> {
+  if (input.foldFinishedTurns === false) return new Map();
   const interruptedRunIds = new Set<RunId>();
   // Interrupt events stay out of turn groups, but a stopped turn ran until its stop landed.
   const stoppedAtByRunId = new Map<RunId, string>();
@@ -2001,6 +2005,7 @@ function deriveTimelineTurnFolds(
     | "runningRunId"
     | "toolCallVisibility"
     | "foldBackgroundUpdates"
+    | "foldFinishedTurns"
     | "revealedMessageId"
   >,
   m: M,
@@ -2014,6 +2019,7 @@ function deriveTimelineTurnFolds(
     isWorking: input.isWorking,
   });
   return deriveTurnFolds({
+    foldFinishedTurns: input.foldFinishedTurns,
     timelineEntries,
     terminalAssistantMessageIds: deriveTerminalAssistantMessageIds(timelineEntries),
     latestRun: input.latestRun ?? null,
@@ -2039,6 +2045,8 @@ export function deriveMessagesTimelineRows(
     latestRun?: TimelineLatestRun | null;
     cutOffRun?: CutOffRun | undefined;
     runningRunId?: RunId | null;
+    /** False keeps finished turns open; their tool calls are grouped and closed either way. */
+    foldFinishedTurns?: boolean | undefined;
     expandedRunIds?: ReadonlySet<RunId>;
     subagentRequests?: ReadonlyMap<ThreadId, "approval" | "user_input"> | undefined;
     expandedAttemptIds?: ReadonlySet<RunAttemptId>;
@@ -2149,6 +2157,7 @@ export function deriveMessagesTimelineRows(
     turnGroups === null || replies === null
       ? new Map<string, TurnFold>()
       : deriveTurnFolds({
+          foldFinishedTurns: input.foldFinishedTurns,
           timelineEntries: timelineEntries,
           turnGroups,
           terminalAssistantMessageIds,
@@ -2798,6 +2807,9 @@ export function deriveMessagesTimelineRows(
                 ? singleEntry.label
                 : summarizeToolGroup(visibleGroupedEntries, resolve, input.locale).summary,
             summaryKind,
+            summaryKinds: [
+              ...new Set(visibleGroupedEntries.map((entry) => toolGroupSummaryKind([entry]))),
+            ],
             ...(groupToolSurface ? { toolSurface: groupToolSurface } : {}),
             ...(groupToolIcon ? { toolIcon: groupToolIcon } : {}),
             ...(primarySourceKey ? { toolSourceKey: primarySourceKey } : {}),
@@ -3219,6 +3231,7 @@ export function timelineTurnFoldRunIdsByEntryId(
     | "runningRunId"
     | "toolCallVisibility"
     | "foldBackgroundUpdates"
+    | "foldFinishedTurns"
     | "revealedMessageId"
   >,
   m: M,

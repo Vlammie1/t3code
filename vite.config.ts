@@ -917,6 +917,11 @@ export default defineConfig({
           "t3code/no-mobile-uniwind-theme-escape-hatches": ["error", { allowUniwindTheme: true }],
         },
       },
+      {
+        // The fork's own look has its own stylesheet, redesign.css, instead of Tailwind classes.
+        files: ["apps/web/src/redesign/**"],
+        rules: { "shadcn/no-unknown-classes": "off", "shadcn/no-raw-colors": "off" },
+      },
     ],
     options: {
       reportUnusedDisableDirectives: "error",
