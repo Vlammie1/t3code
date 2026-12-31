@@ -7,6 +7,7 @@ import {
   dismissProviderStatusBannerForSession,
   ProviderStatusBanner,
 } from "./ProviderStatusBanner";
+import { ContextFullNotice, isContextFullError } from "../../redesign/notices";
 import { dismissThreadErrorBannerForSession, ThreadErrorBanner } from "./ThreadErrorBanner";
 
 /**
@@ -23,6 +24,8 @@ export function ChatBannerLane(props: {
   threadErrorClass: OrchestrationV2ProviderFailureClass | null;
   threadErrorCode: string | null;
   threadErrorBannerKey: string | null;
+  /** Null when the thread cannot compact right now. */
+  onCompactContext: (() => void) | null;
   setThreadError: (threadId: ThreadId | null, error: string | null) => void;
   setThreadErrorBannerDismissTick: Dispatch<SetStateAction<number>>;
 }) {
@@ -38,6 +41,11 @@ export function ChatBannerLane(props: {
     setThreadError,
     setThreadErrorBannerDismissTick,
   } = props;
+  const dismissError = () => {
+    setThreadError(threadId, null);
+    dismissThreadErrorBannerForSession(threadErrorBannerKey);
+    setThreadErrorBannerDismissTick((tick) => tick + 1);
+  };
   return (
     <div className="chat-banner-lane pointer-events-none absolute top-0 z-30 flex flex-col">
       <ProviderStatusBanner
@@ -46,16 +54,16 @@ export function ChatBannerLane(props: {
         onDismiss={() => dismissProviderStatusBannerForSession(providerStatusDismissalKey)}
         onOpenProviderSetup={onOpenProviderSetup}
       />
-      <ThreadErrorBanner
-        error={threadError}
-        errorClass={threadErrorClass}
-        errorCode={threadErrorCode}
-        onDismiss={() => {
-          setThreadError(threadId, null);
-          dismissThreadErrorBannerForSession(threadErrorBannerKey);
-          setThreadErrorBannerDismissTick((tick) => tick + 1);
-        }}
-      />
+      {isContextFullError(threadError) ? (
+        <ContextFullNotice onCompact={props.onCompactContext} onDismiss={dismissError} />
+      ) : (
+        <ThreadErrorBanner
+          error={threadError}
+          errorClass={threadErrorClass}
+          errorCode={threadErrorCode}
+          onDismiss={dismissError}
+        />
+      )}
     </div>
   );
 }

@@ -228,6 +228,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.projectsCreateWithBrief]: "orchestration",
   [WS_METHODS.projectsUpdateBrief]: "orchestration",
   [WS_METHODS.shellOpenInEditor]: "workspace",
+  [WS_METHODS.shellOpenHtml]: "workspace",
+  [WS_METHODS.speechLiveGrant]: "workspace",
   [WS_METHODS.filesystemBrowse]: "workspace",
   [WS_METHODS.workspaceListFolders]: "workspace",
   [WS_METHODS.workspaceScanFolders]: "workspace",

@@ -3,6 +3,7 @@ import { copySnapshot } from "./copySnapshot";
 import { composerRequiresModifier } from "@t3tools/client-runtime/composer-shortcut-context";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { recordingFile } from "../files/voiceWaveform";
+import { LiveDictation } from "../../redesign/LiveDictation";
 import { attachStoredVoiceRecording } from "./attachStoredVoiceRecording";
 import { readVoiceRecording, saveVoiceRecording } from "../../lib/voiceRecordingStore";
 import { VoiceInputSetup } from "./VoiceInputSetup";
@@ -2671,7 +2672,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           onCancelDownload={() => void speechInput.setup.cancelDownload()}
           onSkipPostProcessing={() => speechInput.skipPostProcessing()}
         />
-        {showMic ? (
+        {settings.cloudSpeechCredentials.deepgram && !speechInput.rawAudio ? (
+          <LiveDictation
+            environmentId={environmentId}
+            disabled={micDisabled}
+            onText={(text) => composerRef.current?.insertTextAtEnd(text)}
+          />
+        ) : showMic ? (
           <ComposerSpeechControls
             floatingStatus
             download={speechDownload}

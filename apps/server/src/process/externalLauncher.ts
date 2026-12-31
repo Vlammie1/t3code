@@ -1,3 +1,5 @@
+import * as NodeURL from "node:url";
+
 import * as NodeModule from "node:module";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as NodePath from "@effect/platform-node/NodePath";
@@ -547,6 +549,8 @@ export class ExternalLauncher extends Context.Service<
       FileManagerRevealKind | undefined
     >;
     readonly launchBrowser: (target: string) => Effect.Effect<void, ExternalLauncherError>;
+    /** Opens an HTML file on this machine in Chrome, or the default browser without Chrome. */
+    readonly launchHtml: (path: string) => Effect.Effect<void, ExternalLauncherError>;
     readonly launchEditor: (input: LaunchEditorInput) => Effect.Effect<void, ExternalLauncherError>;
   }
 >()("t3/process/externalLauncher") {}
@@ -1337,6 +1341,48 @@ const launchBrowser = Effect.fn("externalLauncher.launchBrowser")(function* (
   return yield* spawnBrowser(WSL_POWERSHELL_COMMAND);
 });
 
+const launchHtml = Effect.fn("externalLauncher.launchHtml")(function* (
+  file: string,
+): Effect.fn.Return<
+  void,
+  ExternalLauncherError,
+  ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path
+> {
+  const path = yield* Path.Path;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const isHtml = /\.x?html?$/i.test(file) && path.isAbsolute(file);
+  const exists = isHtml && (yield* fileSystem.exists(file).pipe(Effect.orElseSucceed(() => false)));
+  if (!exists) {
+    return yield* new ExternalLauncherBrowserSpawnError({
+      target: file,
+      command: "chrome",
+      args: [],
+      cause: "Not an HTML file on this machine.",
+    });
+  }
+  const target = NodeURL.pathToFileURL(file).href;
+  const env = yield* HostProcess.Environment;
+  const roots = [env.PROGRAMFILES, env["PROGRAMFILES(X86)"], env.LOCALAPPDATA];
+  const candidates =
+    (yield* HostProcess.Platform) === "win32"
+      ? roots.flatMap((root) =>
+          root ? [path.join(root, "Google", "Chrome", "Application", "chrome.exe")] : [],
+        )
+      : ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome"];
+  for (const command of candidates) {
+    if (!(yield* fileSystem.exists(command).pipe(Effect.orElseSucceed(() => false)))) continue;
+    return yield* launchProcess(
+      {
+        command,
+        args: [target],
+        options: { detached: true, stdin: "ignore", stdout: "ignore", stderr: "ignore" },
+      },
+      (cause) => new ExternalLauncherBrowserSpawnError({ target, command, args: [target], cause }),
+    );
+  }
+  return yield* launchBrowser(target);
+});
+
 const launchEditorProcess = Effect.fn("externalLauncher.launchEditorProcess")(function* (
   launch: EditorLaunch,
 ): Effect.fn.Return<
@@ -1459,6 +1505,12 @@ export const make = Effect.gen(function* () {
     launchBrowser: Effect.fnUntraced(
       function* (target) {
         return yield* provideCommandResolutionServices(launchBrowser(target));
+      },
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+    ),
+    launchHtml: Effect.fnUntraced(
+      function* (file) {
+        return yield* provideCommandResolutionServices(launchHtml(file));
       },
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
     ),

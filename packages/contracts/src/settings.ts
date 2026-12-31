@@ -1531,6 +1531,8 @@ export const CloudSpeechCredentials = Schema.Struct({
   xai: CloudSpeechCredential,
   openrouter: CloudSpeechCredential,
   elevenlabs: CloudSpeechCredential,
+  /** Live dictation only, so it is not a CloudSpeechProvider. */
+  deepgram: Schema.optionalKey(SettingsSecretValue),
 });
 
 export const CodexMcpToolApproval = Schema.Struct({
@@ -2417,6 +2419,7 @@ export const ServerSettingsPatch = Schema.Struct({
       xai: Schema.optionalKey(SettingsSecretValue),
       openrouter: Schema.optionalKey(SettingsSecretValue),
       elevenlabs: Schema.optionalKey(SettingsSecretValue),
+      deepgram: Schema.optionalKey(SettingsSecretValue),
     }),
   ),
   speechModelId: Schema.optionalKey(Schema.String),

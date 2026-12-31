@@ -9,6 +9,15 @@ export function getRouter(history: RouterHistory) {
     routeTree,
     history: observeNavigationBlockers(history),
     context: {},
+    // Chats slide past each other and the composer glides along; see redesign.css.
+    defaultViewTransition: {
+      types: ({ fromLocation, toLocation }) =>
+        fromLocation === undefined ||
+        fromLocation.pathname === toLocation.pathname ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? false
+          : ["chat"],
+    },
     // A guest cannot open app pages, so preloading one only sends requests to the owner's server.
     defaultPreload: isGuestPage() ? false : "intent",
   });

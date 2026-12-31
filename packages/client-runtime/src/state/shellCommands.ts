@@ -12,5 +12,13 @@ export function createShellEnvironmentAtoms<R, E>(
       label: "environment-data:shell:open-in-editor",
       tag: WS_METHODS.shellOpenInEditor,
     }),
+    openHtml: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:shell:open-html",
+      tag: WS_METHODS.shellOpenHtml,
+    }),
+    liveSpeechGrant: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:speech:live-grant",
+      tag: WS_METHODS.speechLiveGrant,
+    }),
   };
 }

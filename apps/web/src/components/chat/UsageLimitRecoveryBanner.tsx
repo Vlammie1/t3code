@@ -18,10 +18,11 @@ import { useState } from "react";
 import { useDeadlinePassed } from "../../hooks/useDeadline";
 import { OpenAI } from "../Icons";
 import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
-import { Button, InlineButton } from "../ui/button";
+import { Button } from "../ui/button";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { toastManager } from "../ui/toast";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
+import { Keycap, LimitCountdown } from "../../redesign/notices";
 import { copyAdminRequest } from "./ThreadErrorBanner";
 
 type RecoveryProps = {
@@ -122,7 +123,11 @@ function usageLimitRecoveryBannerItem(
       variant: "warning",
       group: "environment",
       icon: <GaugeIcon />,
-      title: resolve(msg("Usage limit reached")),
+      title: (
+        <>
+          <LimitCountdown resetAt={resetAt} /> {resolve(msg("Usage limit reached"))}
+        </>
+      ),
       description: resetDescription,
       actions: recoveryActions,
     };
@@ -204,7 +209,11 @@ function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: R
   // Inline errors would widen the actions column and crush the title.
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
-      <InlineButton touchTarget="padded" disabled={pending} onClick={() => void toggle("resume")}>
+      <Keycap
+        disabled={pending}
+        data-armed={scheduled || undefined}
+        onClick={() => void toggle("resume")}
+      >
         {pendingAction === "resume"
           ? gt`Saving...`
           : scheduled
@@ -212,9 +221,9 @@ function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: R
             : resetPassed
               ? gt`Resume now`
               : gt`Resume at reset`}
-      </InlineButton>
-      <InlineButton
-        touchTarget="padded"
+      </Keycap>
+      <Keycap
+        tone="dark"
         disabled={pending || (!snoozed && resetPassed)}
         onClick={() => void toggle("snooze")}
       >
@@ -223,7 +232,7 @@ function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: R
           : snoozed
             ? gt`Wake now`
             : gt`Snooze until reset`}
-      </InlineButton>
+      </Keycap>
     </span>
   );
 }

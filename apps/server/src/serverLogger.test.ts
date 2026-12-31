@@ -74,6 +74,7 @@ const layerExternalLauncher = (
       resolveSettledAvailableEditors: () => Effect.succeed([]),
       resolveSettledFileManagerRevealKind: () => Effect.undefined,
       launchBrowser,
+      launchHtml: () => Effect.void,
       launchEditor: () => Effect.void,
     }),
   );

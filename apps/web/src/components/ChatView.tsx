@@ -4319,6 +4319,7 @@ export default function ChatView(props: ChatViewProps) {
             <ThreadFind stepRef={findStepRef} onClose={focusComposerStable} />
             {isWorkspaceFileDragActive ? <WorkspaceFileDropOverlay /> : null}
             <ChatBannerLane
+              onCompactContext={compactDisabled ? null : onComposerCompactContextStable}
               environmentId={activeThread.environmentId}
               providerStatus={visibleProviderStatus}
               providerStatusDismissalKey={providerStatusDismissalKey}

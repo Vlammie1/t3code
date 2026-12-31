@@ -58,6 +58,8 @@ interface MarkdownFileLinkProps {
   resolveDragPath: () => Promise<string>;
   resolveCopyPaths: () => Promise<ReturnType<typeof markdownFileCopyPaths>>;
   openInEditorMenuLabel: string;
+  /** Opens an HTML page in Chrome; the plain click does this instead of the file preview. */
+  onOpenHtml?: (() => Promise<AtomCommandResult<unknown, unknown>>) | undefined;
   onOpenInBrowser?: (() => Promise<AtomCommandResult<unknown, unknown>>) | undefined;
   onOpenMedia?: (() => void) | undefined;
   onReveal?: (() => Promise<AtomCommandResult<unknown, unknown>>) | undefined;
@@ -87,6 +89,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   onOpenInPanel,
   resolveOpenInDiff,
   openInEditorMenuLabel,
+  onOpenHtml,
   onOpenInBrowser,
   onOpenMedia,
   onReveal,
@@ -367,6 +370,18 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   });
   const chipKind = documentChipKindForFileName(iconPath) ?? "mention";
   const handlePrimaryClick = (event: ReactMouseEvent<HTMLElement>) => {
+    if (onOpenHtml && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      void onOpenHtml().then((result) => {
+        if (result._tag === "Success" || isAtomCommandInterrupted(result)) return;
+        reportMarkdownActionFailure(
+          { operation: "open-file-in-browser", target: targetPath },
+          squashAtomCommandFailure(result),
+        );
+      });
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     if (onOpen && shouldOpenMarkdownFileLinkInEditor(event)) {
@@ -493,6 +508,7 @@ function areMarkdownFileLinkPropsEqual(
     previous.onOpenInPanel === next.onOpenInPanel &&
     previous.resolveOpenInDiff === next.resolveOpenInDiff &&
     previous.openInEditorMenuLabel === next.openInEditorMenuLabel &&
+    previous.onOpenHtml === next.onOpenHtml &&
     previous.onOpenInBrowser === next.onOpenInBrowser &&
     previous.onOpenMedia === next.onOpenMedia &&
     previous.onReveal === next.onReveal &&

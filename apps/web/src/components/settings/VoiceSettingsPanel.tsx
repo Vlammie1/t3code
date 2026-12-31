@@ -146,6 +146,7 @@ import {
 import { useSearchableSetting, useSettingsSubsection } from "./settingsSearch";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
 import { separateModelSeed, useScopedModelDisabledReason } from "./useScopedModelAvailability";
+import { LiveDictationSetting } from "../../redesign/LiveDictationSetting";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -1597,6 +1598,7 @@ export function VoiceSettingsPanel() {
       }}
     >
       <SettingsSection {...subsection("voice-transcription")}>
+        <LiveDictationSetting />
         <SettingsRow
           {...setting("voice-transcription-destination")}
           devicePreference

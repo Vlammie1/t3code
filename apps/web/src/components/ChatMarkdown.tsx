@@ -968,6 +968,7 @@ function useChatMarkdownState(
   const [preferredEditor] = usePreferredEditor(availableEditors);
   const preferredEditorMenuLabel = openInEditorMenuLabel(preferredEditor, messages);
   const openInPreferredEditor = useOpenInPreferredEditor(environmentId, availableEditors, cwd);
+  const openHtml = useAtomCommand(shellEnvironment.openHtml, { reportFailure: false });
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, {
     reportFailure: false,
   });
@@ -1370,6 +1371,12 @@ function useChatMarkdownState(
         onOpenInBrowser={
           canPreviewFiles && isBrowserPreviewFile(fileLinkMeta.filePath)
             ? () => openMarkdownFileInPreview(fileLinkMeta.filePath)
+            : undefined
+        }
+        onOpenHtml={
+          canOperateHost && environmentId && /\.x?html?$/i.test(fileLinkMeta.filePath)
+            ? async () =>
+                openHtml({ environmentId, input: { path: (await resolveHostPath()).absolutePath } })
             : undefined
         }
       >

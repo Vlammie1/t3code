@@ -50,7 +50,7 @@ export const DEFAULT_STORED_SIDEBAR_ROW_LAYOUT: DefaultStoredSidebarRowLayout = 
   top: ["projectIcon", "projectName", "spacer", "agents", "time"],
   middle: ["title", "terminals", "subagents", "pullRequest"],
   bottom: [],
-  hidden: ["branch:wide"],
+  hidden: ["branch:wide", "environment:wide", "issues"],
 };
 
 // Every client receives the layout in server settings, so it stays small.

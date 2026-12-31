@@ -1,3 +1,4 @@
+import { LiveSpeechError, LiveSpeechGrant } from "./speech.ts";
 import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
@@ -565,6 +566,8 @@ export const WS_METHODS = {
   projectsUpdateBrief: "projects.updateBrief",
 
   shellOpenInEditor: "shell.openInEditor",
+  shellOpenHtml: "shell.openHtml",
+  speechLiveGrant: "speech.liveGrant",
 
   filesystemBrowse: "filesystem.browse",
   workspaceListFolders: "workspace.listFolders",
@@ -1943,6 +1946,17 @@ const WsShellOpenInEditorRpc = Rpc.make(WS_METHODS.shellOpenInEditor, {
   error: Schema.Union([ExternalLauncherError, EnvironmentAuthorizationError]),
 });
 
+const WsShellOpenHtmlRpc = Rpc.make(WS_METHODS.shellOpenHtml, {
+  payload: Schema.Struct({ path: TrimmedNonEmptyString }),
+  error: Schema.Union([ExternalLauncherError, EnvironmentAuthorizationError]),
+});
+
+const WsSpeechLiveGrantRpc = Rpc.make(WS_METHODS.speechLiveGrant, {
+  payload: Schema.Struct({ language: TrimmedNonEmptyString }),
+  success: LiveSpeechGrant,
+  error: Schema.Union([LiveSpeechError, EnvironmentAuthorizationError]),
+});
+
 const WsFilesystemGetMetadataRpc = Rpc.make(WS_METHODS.filesystemGetMetadata, {
   payload: FilesystemGetMetadataInput,
   success: FilesystemGetMetadataResult,
@@ -3015,6 +3029,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsWriteFileRpc,
   WsProjectsMutateRpc,
   WsShellOpenInEditorRpc,
+  WsShellOpenHtmlRpc,
+  WsSpeechLiveGrantRpc,
   WsFilesystemBrowseRpc,
   WsWorkspaceListFoldersRpc,
   WsWorkspaceScanFoldersRpc,

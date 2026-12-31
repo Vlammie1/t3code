@@ -444,3 +444,20 @@ export const SpeechStreamEvent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("error"), message: Schema.String }),
 ]);
 export type SpeechStreamEvent = typeof SpeechStreamEvent.Type;
+
+/** What a client needs to stream dictation audio to the live provider itself. */
+export const LiveSpeechGrant = Schema.Struct({ token: Schema.String, url: Schema.String });
+export type LiveSpeechGrant = typeof LiveSpeechGrant.Type;
+
+export class LiveSpeechError extends Schema.TaggedError<LiveSpeechError>()("LiveSpeechError", {
+  reason: Schema.Literals(["not-configured", "rejected", "unavailable"]),
+  cause: Schema.optionalKey(Schema.Defect()),
+}) {
+  override get message(): string {
+    return this.reason === "not-configured"
+      ? "Add a Deepgram key in Settings, Voice."
+      : this.reason === "rejected"
+        ? "Deepgram refused the key. Check it in Settings, Voice."
+        : "Live dictation is unavailable right now.";
+  }
+}
