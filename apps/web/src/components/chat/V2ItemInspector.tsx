@@ -1,3 +1,4 @@
+import { FileCard } from "../../redesign/FileCard";
 import { T, Var, useGT, useMessages } from "gt-react";
 import { systemNoticeLabel } from "@t3tools/client-runtime/contract-labels";
 import { providerErrorPresentation } from "@t3tools/client-runtime/work-log/presentation";
@@ -49,6 +50,7 @@ import { ShellCommandBlock } from "./ShellCommandBlock";
 import type { TurnItemSource } from "./timelineRowContext";
 import {
   fileChangeInspectorPaths,
+  fileChangePreviewPath,
   fileReadNotFoundText,
   fileSearchInspectorShowsPattern,
   labelNamesFile,
@@ -59,6 +61,8 @@ interface V2ItemInspectorProps {
   readonly environmentId: EnvironmentId;
   readonly cwd?: string | undefined;
   readonly workspaceRoot?: string | undefined;
+  /** Opens a changed file in the panel beside the chat. */
+  readonly onOpenFile?: ((path: string) => void) | undefined;
   readonly onOpenToolDiff?: ((target: ToolCallDiffTarget) => void) | undefined;
   readonly onImageExpand?: ((preview: ExpandedImagePreview) => void) | undefined;
   readonly source?: TurnItemSource | undefined;
@@ -389,10 +393,45 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
   const item = fetched.item;
   const filePaths =
     item.type === "file_change" ? fileChangeInspectorPaths(item, props.workspaceRoot) : null;
+  const previewedFile =
+    item.type === "file_change" && item.status !== "failed" ? fileChangePreviewPath(item) : null;
   const showFileChangeCounts =
     item.type === "file_change" && (item.additions !== undefined || item.deletions !== undefined);
   const rowNamesFile =
     filePaths?.filePath != null && labelNamesFile(props.rowLabel ?? "", filePaths.filePath);
+  const fileChangeActions =
+    item.type === "file_change" && (showFileChangeCounts || props.onOpenToolDiff) ? (
+      <>
+        {showFileChangeCounts ? (
+          <span
+            role="group"
+            aria-label={gt`${{ additions: item.additions ?? 0 }} additions, ${{ deletions: item.deletions ?? 0 }} deletions`}
+          >
+            <span aria-hidden="true" className="text-diff-addition">
+              +{formatDiffCount(item.additions ?? 0)}
+            </span>{" "}
+            <span aria-hidden="true" className="text-diff-deletion">
+              -{formatDiffCount(item.deletions ?? 0)}
+            </span>
+          </span>
+        ) : null}
+        {props.onOpenToolDiff ? (
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() =>
+              props.onOpenToolDiff?.({
+                threadId: props.projectedItem.sourceThreadId,
+                itemId: props.projectedItem.sourceItemId,
+                revision: turnItemDetailRevision(item),
+              })
+            }
+          >
+            <T>Open diff</T>
+          </Button>
+        ) : null}
+      </>
+    ) : null;
   const fileSearchFailure = item.type === "file_search" ? fileSearchFailureText(item) : null;
   const outputState = fetched.output;
   const showsOutputStatus =
@@ -455,7 +494,17 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
 
       {item.type === "file_change" && filePaths ? (
         <div className="space-y-1">
-          {filePaths.lines.length > 0 ? (
+          {previewedFile !== null ? (
+            <FileCard
+              environmentId={props.environmentId}
+              cwd={props.workspaceRoot ?? props.cwd ?? previewedFile}
+              path={previewedFile}
+              onOpen={props.onOpenFile && (() => props.onOpenFile?.(previewedFile))}
+            >
+              {fileChangeActions}
+            </FileCard>
+          ) : null}
+          {filePaths.lines.length > 0 && previewedFile === null ? (
             <ul className={cn("space-y-1 text-foreground", monoClassName)}>
               {filePaths.lines.map(({ key, text }) => (
                 <li key={key}>{text}</li>
@@ -464,42 +513,14 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
           ) : null}
           {/* Skipped only when the row's label names the file and the panel shows something else. */}
           {filePaths.filePath &&
+          previewedFile === null &&
           !(rowNamesFile && (showFileChangeCounts || props.onOpenToolDiff)) ? (
             <div className={cn("wrap-anywhere text-foreground", monoClassName)}>
               {filePaths.filePath}
             </div>
           ) : null}
-          {showFileChangeCounts || props.onOpenToolDiff ? (
-            <div className="flex items-center gap-2">
-              {showFileChangeCounts ? (
-                <span
-                  role="group"
-                  aria-label={gt`${{ additions: item.additions ?? 0 }} additions, ${{ deletions: item.deletions ?? 0 }} deletions`}
-                >
-                  <span aria-hidden="true" className="text-diff-addition">
-                    +{formatDiffCount(item.additions ?? 0)}
-                  </span>{" "}
-                  <span aria-hidden="true" className="text-diff-deletion">
-                    -{formatDiffCount(item.deletions ?? 0)}
-                  </span>
-                </span>
-              ) : null}
-              {props.onOpenToolDiff ? (
-                <Button
-                  size="xs"
-                  variant="outline"
-                  onClick={() =>
-                    props.onOpenToolDiff?.({
-                      threadId: props.projectedItem.sourceThreadId,
-                      itemId: props.projectedItem.sourceItemId,
-                      revision: turnItemDetailRevision(item),
-                    })
-                  }
-                >
-                  <T>Open diff</T>
-                </Button>
-              ) : null}
-            </div>
+          {previewedFile === null && fileChangeActions ? (
+            <div className="flex items-center gap-2">{fileChangeActions}</div>
           ) : null}
           {item.status === "failed" && item.diffStr?.trim() ? (
             <StructuredValue value={item.diffStr} />

@@ -76,6 +76,16 @@ export function fileChangeInspectorPaths(
   };
 }
 
+/** The one file a change leaves on disk, or null when it removed it or touched several. */
+export function fileChangePreviewPath(
+  item: Pick<Extract<OrchestrationV2TurnItem, { type: "file_change" }>, "fileName" | "changes">,
+): string | null {
+  const changes = item.changes ?? [];
+  if (changes.length === 0) return item.fileName;
+  const change = changes.length === 1 ? changes[0] : undefined;
+  return change && change.operation !== "delete" ? change.path : null;
+}
+
 /** The row label names the file by its path or a tail, optionally wrapped in localized text. */
 export function labelNamesFile(label: string, filePath: string): boolean {
   const text = ` ${label.trim().replaceAll("\\", "/")} `;

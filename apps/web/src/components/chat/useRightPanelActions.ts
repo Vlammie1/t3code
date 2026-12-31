@@ -47,6 +47,7 @@ import { openDeviceSetupDialog } from "./ChatOverlayHosts";
 import { previewEnvironment } from "../../state/preview";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { ChatShortcutCommands } from "./useChatShortcuts";
+import { SIDE_PANEL_MEDIA_QUERY, useSidePanelVisibility } from "../../redesign/sidePanelState";
 interface RightPanelActionsInput {
   readonly activeThreadRef: ScopedThreadRef | null;
   readonly activeProject: EnvironmentProject | null;
@@ -278,12 +279,29 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     }
   };
   const activateRightPanelSurfaceStable = useStableCallback(activateRightPanelSurface);
+  const [sidePanel, setSidePanel] = useSidePanelVisibility();
   const toggleRightPanel = () => {
     if (!activeThreadRef) return;
+    // Beside the chat, a closed panel shows its overview; the toggle folds either one away.
+    const hasOverview =
+      isServerThread && !embedded && view.matchMedia(SIDE_PANEL_MEDIA_QUERY).matches;
     if (rightPanelOpen) {
+      if (hasOverview) setSidePanel("surface");
       closePreviewPanel();
       return;
     }
+    if (hasOverview) {
+      setSidePanel(sidePanel === "open" ? "overview" : "open");
+      const { surfaces } = selectThreadRightPanelState(
+        useRightPanelStore.getState().byThreadKey,
+        activeThreadRef,
+      );
+      if (sidePanel !== "surface" || surfaces.length === 0) return;
+    }
+    openRightPanel();
+  };
+  const openRightPanel = () => {
+    if (!activeThreadRef) return;
     useRightPanelStore.getState().toggleVisibility(activeThreadRef, view !== window);
     dockFloatingPreviewInPanel(activeThreadRef);
     focusActivePanelTerminal(activeThreadRef);
@@ -311,7 +329,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
       // A closed panel opens straight into maximized.
       requestWorkspaceFocus({ area: "panel" }, view.document);
       useRightPanelStore.getState().requestMaximize(activeThreadRef);
-      toggleRightPanel();
+      openRightPanel();
       return;
     }
     if (!canMaximizeRightPanel) return;

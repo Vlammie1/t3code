@@ -1,0 +1,32 @@
+import * as Schema from "effect/Schema";
+
+import { useLocalStorage } from "../hooks/useLocalStorage";
+import type { RightPanelSurface } from "../rightPanelStore";
+
+/** Below this width the third panel has no room beside the chat. */
+export const SIDE_PANEL_MEDIA_QUERY = "(min-width: 1180px)";
+export const SIDE_PANEL_DEFAULT_WIDTH = 400;
+
+export type SideTab = "images" | "files" | "browser" | "changes" | "terminal" | "other";
+
+const Visibility = Schema.Literals(["open", "overview", "surface"]);
+
+/** Open, or folded away with what comes back: the overview or the last opened tab. */
+export const useSidePanelVisibility = () =>
+  useLocalStorage("t3code:redesign:side-panel", "open" as typeof Visibility.Type, Visibility);
+
+export function sideTabOf(surface: RightPanelSurface): SideTab {
+  switch (surface.kind) {
+    case "files":
+    case "file":
+      return "files";
+    case "preview":
+      return "browser";
+    case "diff":
+      return "changes";
+    case "terminal":
+      return "terminal";
+    default:
+      return "other";
+  }
+}

@@ -139,6 +139,8 @@ export interface RightPanelTabsProps {
   defaultWidth?: number;
   inlineSize?: PreviewPanelInlineSize;
   layoutControls?: ReactNode;
+  /** Fixed tabs above the strip; the strip then only shows when there is a choice to make. */
+  header?: ReactNode;
   selectionScope?: string | null;
   surfaces: readonly RightPanelSurface[];
   environmentId: EnvironmentId | null;
@@ -1760,7 +1762,14 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         )
       }
     >
+      {props.header ? (
+        <div data-side-header className={cn(ownsDesktopTitleBar && "drag-region")}>
+          {props.header}
+          {props.layoutControls}
+        </div>
+      ) : null}
       <div
+        hidden={Boolean(props.header) && props.surfaces.length < 2}
         className={cn(
           "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pl-2",
           props.mode === "inline" && !props.layoutControls ? "pr-28" : "pr-3",
@@ -1994,7 +2003,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             </div>
           ) : null}
         </div>
-        {props.layoutControls}
+        {props.header ? null : props.layoutControls}
         {ownsDesktopTitleBar && !props.layoutControls ? (
           <span aria-hidden className="hidden w-24 shrink-0 wco:block" />
         ) : null}

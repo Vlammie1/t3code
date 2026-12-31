@@ -1,43 +1,55 @@
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useGT } from "gt-react";
-import { ChevronLeftIcon, ChevronRightIcon, ImagesIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, ImagesIcon, Maximize2Icon } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
-import { useAssetUrlState } from "../../assets/assetUrls";
+import { useAssetUrls } from "../../assets/assetUrls";
 import { cn } from "~/lib/utils";
+import { assetMediaActionsSource } from "../chat/ChatMarkdownMedia";
+import type { ExpandedImageItem, ExpandedImagePreview } from "../chat/ExpandedImagePreview";
 import { Button } from "../ui/button";
 import type { SessionImage } from "./sessionImages";
 
-function useSessionImageSrc(environmentId: EnvironmentId, image: SessionImage): string | null {
-  const assetUrl = useAssetUrlState(
-    environmentId,
-    image.origin === "read" ? image.asset.resource : image.resource,
-  );
-  if (image.origin === "attached" && image.src !== null) return image.src;
-  if (assetUrl._tag !== "Success") return null;
-  return image.origin === "read" ? `${assetUrl.url}${image.asset.srcFragment}` : assetUrl.url;
+const resourceOf = (image: SessionImage) =>
+  image.origin === "read" ? image.asset.resource : image.resource;
+
+/** One source per image, null until its URL is known. */
+function useSessionImageSrcs(
+  environmentId: EnvironmentId,
+  images: ReadonlyArray<SessionImage>,
+): ReadonlyArray<string | null> {
+  const resources = images.flatMap((image) => resourceOf(image) ?? []);
+  const urls = useAssetUrls(environmentId, resources);
+  return images.map((image) => {
+    if (image.origin === "attached" && image.src !== null) return image.src;
+    const resource = resourceOf(image);
+    const url = resource === null ? null : urls[resources.indexOf(resource)];
+    if (!url) return null;
+    return image.origin === "read" ? url + image.asset.srcFragment : url;
+  });
 }
 
 function SessionImageView(props: {
-  readonly environmentId: EnvironmentId;
-  readonly image: SessionImage;
+  readonly src: string | null;
   readonly className?: string;
   readonly alt: string;
 }) {
-  const src = useSessionImageSrc(props.environmentId, props.image);
-  if (src === null) {
+  if (props.src === null) {
     return <span className={cn("block animate-pulse bg-foreground/5", props.className)} />;
   }
-  return <img src={src} alt={props.alt} draggable={false} className={props.className} />;
+  return <img src={props.src} alt={props.alt} draggable={false} className={props.className} />;
 }
 
 /** Every image read or sent in this thread, one large view and a filmstrip to page through. */
 export function SessionImagesPanel(props: {
   readonly environmentId: EnvironmentId;
   readonly images: ReadonlyArray<SessionImage>;
+  readonly workspaceRoot: string | undefined;
+  readonly onExpand: (preview: ExpandedImagePreview) => void;
 }) {
   const gt = useGT();
   const { environmentId, images } = props;
+  const srcs = useSessionImageSrcs(environmentId, images);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selectedIndex = Math.max(
     0,
@@ -70,6 +82,29 @@ export function SessionImagesPanel(props: {
     const next = images[(selectedIndex + delta + images.length) % images.length];
     if (next) setSelectedId(next.id);
   };
+  const expand = () => {
+    const items = images.map((image, index): ExpandedImageItem => {
+      const src = srcs[index] ?? null;
+      const resource = resourceOf(image);
+      return {
+        src,
+        name: image.name,
+        ...(src !== null && resource !== null
+          ? {
+              actionsSource: assetMediaActionsSource({
+                environmentId,
+                resource,
+                kind: "image",
+                name: image.name,
+                src,
+                workspaceRoot: props.workspaceRoot,
+              }),
+            }
+          : {}),
+      };
+    });
+    props.onExpand({ images: items, index: selectedIndex });
+  };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
       event.preventDefault();
@@ -85,7 +120,7 @@ export function SessionImagesPanel(props: {
       tabIndex={0}
       onKeyDown={onKeyDown}
       aria-label={gt`Session images`}
-      className="flex h-full min-h-0 flex-col gap-3 p-3 outline-none"
+      className="flex flex-col gap-3 p-3 outline-none"
     >
       <div className="flex min-w-0 items-center gap-2">
         <div className="flex min-w-0 flex-1 flex-col">
@@ -119,15 +154,26 @@ export function SessionImagesPanel(props: {
         </div>
       </div>
 
-      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-2xl bg-foreground/5">
+      <button
+        type="button"
+        aria-label={gt`View full screen`}
+        disabled={srcs[selectedIndex] == null}
+        onClick={expand}
+        className="group/image relative flex min-h-40 cursor-zoom-in items-center justify-center overflow-hidden rounded-2xl bg-foreground/5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      >
         <SessionImageView
           key={selected.id}
-          environmentId={environmentId}
-          image={selected}
+          src={srcs[selectedIndex] ?? null}
           alt={selected.name}
-          className="max-h-full max-w-full object-contain"
+          className="max-h-[70dvh] min-h-40 w-full object-contain"
         />
-      </div>
+        <span
+          aria-hidden
+          className="absolute top-2 right-2 flex size-8 items-center justify-center rounded-xl bg-background/85 text-foreground opacity-0 transition-opacity duration-200 group-hover/image:opacity-100 group-focus-visible/image:opacity-100"
+        >
+          <Maximize2Icon className="size-4" />
+        </span>
+      </button>
 
       <div className="-mx-3 flex shrink-0 gap-2 overflow-x-auto px-3 py-1.5 [scrollbar-width:none]">
         {images.map((image, index) => (
@@ -148,12 +194,7 @@ export function SessionImagesPanel(props: {
                 : "opacity-60 hover:opacity-100",
             )}
           >
-            <SessionImageView
-              environmentId={environmentId}
-              image={image}
-              alt=""
-              className="size-full object-cover"
-            />
+            <SessionImageView src={srcs[index] ?? null} alt="" className="size-full object-cover" />
           </button>
         ))}
       </div>

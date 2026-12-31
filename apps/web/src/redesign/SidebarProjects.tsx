@@ -63,11 +63,6 @@ export function SidebarProjects(props: {
           </button>
         </div>
       ))}
-      {shown.length < MAX_PROJECTS ? (
-        <Link to="/projects" className="sidebar-projects-restore">
-          {gt`Add project`}
-        </Link>
-      ) : null}
       {projects.some((project) => hidden.includes(project.id)) ? (
         <button type="button" className="sidebar-projects-restore" onClick={() => save([])}>
           {gt`Show hidden projects`}

@@ -203,6 +203,8 @@ export function isScratchProject(
 ): boolean {
   return (
     project.isScratch === true ||
+    // Chats copied from another T3 home keep that home's scratch folder.
+    /[\\/]\.t3[^\\/]*[\\/]scratch[\\/]?$/.test(project.workspaceRoot) ||
     (scratchWorkspaceRoot != null &&
       findProjectByPath([project], scratchWorkspaceRoot) !== undefined)
   );

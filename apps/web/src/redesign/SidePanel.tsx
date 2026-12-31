@@ -1,28 +1,17 @@
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT } from "gt-react";
-import {
-  ChevronDownIcon,
-  FileDiffIcon,
-  FileTextIcon,
-  FolderIcon,
-  GitBranchIcon,
-  GlobeIcon,
-  ImageIcon,
-  LayersIcon,
-  TerminalIcon,
-} from "lucide-react";
-import { useDeferredValue, useState, type PointerEvent, type ReactNode } from "react";
+import { FileDiffIcon, FileTextIcon, GitBranchIcon, LayersIcon } from "lucide-react";
+import { useDeferredValue, type CSSProperties, type ReactNode } from "react";
 
 import { SessionImagesPanel } from "../components/images/SessionImagesPanel";
 import { collectSessionImages } from "../components/images/sessionImages";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../components/ui/menu";
+import type { ExpandedImagePreview } from "../components/chat/ExpandedImagePreview";
+import { usePreviewPanelInlineSize } from "../hooks/usePreviewPanelInlineSize";
+import { RESIZABLE_WIDTH_PROPERTY } from "../hooks/useResizableWidth";
 import { deriveTimelineEntriesFromVisibleTurnItems } from "../session-logic";
 import { useTimelineVisibleTurnItems } from "../state/entities";
 import type { TurnDiffSummary } from "../types";
-
-const WIDTH_KEY = "t3code:redesign:side-panel-width";
-const MIN_WIDTH = 260;
-const MAX_SHARE = 0.55;
+import { SIDE_PANEL_DEFAULT_WIDTH } from "./sidePanelState";
 
 function useSessionImages(threadRef: ScopedThreadRef, workspaceRoot: string | undefined) {
   // A running turn changes the items many times a second; the gallery may lag behind it.
@@ -70,67 +59,37 @@ export function SidePanel(props: {
   branch: string | null;
   contextPercent: number | null;
   turnCount: number;
-  browserAvailable: boolean;
-  onFiles: () => void;
-  onBrowser: () => void;
+  /** Shared with the opened tabs, so switching never changes the width. */
+  widthStorageKey: string | undefined;
+  tabs: ReactNode;
   onChanges: () => void;
-  onTerminal: () => void;
+  onExpandImage: (preview: ExpandedImagePreview) => void;
 }) {
   const gt = useGT();
   const images = useSessionImages(props.threadRef, props.workspaceRoot);
   const files = changedFiles(props.summaries);
-  const [width, setWidth] = useState(() => Number(localStorage.getItem(WIDTH_KEY)) || 320);
-  const resize = (event: PointerEvent<HTMLElement>) => {
-    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-    const right = event.currentTarget.parentElement?.getBoundingClientRect().right ?? 0;
-    setWidth(
-      Math.round(
-        Math.max(MIN_WIDTH, Math.min(window.innerWidth * MAX_SHARE, right - event.clientX)),
-      ),
-    );
-  };
+  const { width, handlers, observeRow } = usePreviewPanelInlineSize({
+    widthStorageKey: props.widthStorageKey,
+    defaultWidth: SIDE_PANEL_DEFAULT_WIDTH,
+  });
   return (
-    <aside className="side-panel" style={{ width }} aria-label={gt`Chat overview`}>
-      <span
-        className="side-resize"
-        onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
-        onPointerMove={resize}
-        onPointerUp={() => localStorage.setItem(WIDTH_KEY, String(width))}
-        onDoubleClick={() => setWidth(width > 460 ? 320 : 640)}
-      />
-      <div className="side-tabs">
-        <button type="button" data-active>
-          <ImageIcon />
-          {gt`Images`}
-        </button>
-        <button type="button" onClick={props.onFiles}>
-          <FolderIcon />
-          {gt`Files`}
-        </button>
-        <button type="button" disabled={!props.browserAvailable} onClick={props.onBrowser}>
-          <GlobeIcon />
-          {gt`Browser`}
-        </button>
-        <Menu>
-          <MenuTrigger render={<button type="button" aria-label={gt`More`} />}>
-            <ChevronDownIcon />
-          </MenuTrigger>
-          <MenuPopup align="end">
-            <MenuItem onClick={props.onChanges}>
-              <FileDiffIcon />
-              {gt`Changes`}
-            </MenuItem>
-            <MenuItem onClick={props.onTerminal}>
-              <TerminalIcon />
-              {gt`Terminal`}
-            </MenuItem>
-          </MenuPopup>
-        </Menu>
-      </div>
+    <aside
+      ref={observeRow}
+      className="side-panel"
+      style={{ [RESIZABLE_WIDTH_PROPERTY]: `${width}px` } as CSSProperties}
+      aria-label={gt`Chat overview`}
+    >
+      <span className="side-resize" {...handlers} />
+      {props.tabs}
       <div className="side-body">
         {images.length > 0 ? (
           <div className="side-images">
-            <SessionImagesPanel environmentId={props.threadRef.environmentId} images={images} />
+            <SessionImagesPanel
+              environmentId={props.threadRef.environmentId}
+              images={images}
+              workspaceRoot={props.workspaceRoot}
+              onExpand={props.onExpandImage}
+            />
           </div>
         ) : (
           <Section title={gt`Images`}>

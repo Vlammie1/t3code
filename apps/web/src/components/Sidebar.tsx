@@ -3,6 +3,7 @@ import {
   sortByStatusGroup,
   type StatusGroup,
   StatusGroupHeader,
+  useCollapsedStatusGroups,
   statusGroupOf,
 } from "../redesign/statusGroups";
 import { isEditableFocused } from "../lib/editableFocus";
@@ -3837,6 +3838,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     scopeGroups.length,
     projectGroups.length,
   );
+  const [collapsedGroups, toggleStatusGroup] = useCollapsedStatusGroups();
   const handleNewThreadClick = (event?: ReactMouseEvent) => {
     const scopedProjectRef = resolveScopedNewThreadProjectRef({
       shiftKey: event?.shiftKey ?? false,
@@ -4402,6 +4404,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 <StatusGroupHeader
                                   key={`status-group:${group}`}
                                   group={group}
+                                  collapsed={collapsedGroups.includes(group)}
+                                  onToggle={() => toggleStatusGroup(group)}
                                   count={
                                     activeThreads.filter((entry) => statusGroupOf(entry) === group)
                                       .length
@@ -4409,6 +4413,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 />,
                               );
                             }
+                            if (collapsedGroups.includes(group)) continue;
                           }
                           items.push(renderThreadRow(thread, item.section));
                         }

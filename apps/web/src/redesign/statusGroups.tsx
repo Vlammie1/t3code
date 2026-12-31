@@ -1,11 +1,35 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
 import { useGT } from "gt-react";
-import { CircleCheckIcon, CircleDashedIcon, MessageCircleQuestionIcon } from "lucide-react";
+import * as Schema from "effect/Schema";
+import {
+  ChevronRightIcon,
+  CircleCheckIcon,
+  CircleDashedIcon,
+  MessageCircleQuestionIcon,
+} from "lucide-react";
+
+import { useLocalStorage } from "../hooks/useLocalStorage";
 
 export type StatusGroup = "active" | "attention" | "finished";
 
 const ORDER: readonly StatusGroup[] = ["active", "attention", "finished"];
+const CollapsedGroups = Schema.Array(Schema.Literals(["active", "attention", "finished"]));
+const NONE_COLLAPSED: typeof CollapsedGroups.Type = [];
+
+export function useCollapsedStatusGroups() {
+  const [collapsed, setCollapsed] = useLocalStorage(
+    "t3code:redesign:collapsed-groups",
+    NONE_COLLAPSED,
+    CollapsedGroups,
+  );
+  const toggle = (group: StatusGroup) =>
+    setCollapsed((current) =>
+      current.includes(group) ? current.filter((entry) => entry !== group) : [...current, group],
+    );
+  return [collapsed, toggle] as const;
+}
+
 const RUNNING = new Set(["preparing", "queued", "starting", "running", "waiting", "idle"]);
 
 /** What runs, what waits for the user, and what is done and seen. */
@@ -31,7 +55,12 @@ export function sortByStatusGroup(
   return ORDER.flatMap((group) => threads.filter((thread) => statusGroupOf(thread) === group));
 }
 
-export function StatusGroupHeader(props: { group: StatusGroup; count: number }) {
+export function StatusGroupHeader(props: {
+  group: StatusGroup;
+  count: number;
+  collapsed: boolean;
+  onToggle: () => void;
+}) {
   const gt = useGT();
   const [Icon, label] = {
     active: [CircleDashedIcon, gt`Active`] as const,
@@ -40,9 +69,12 @@ export function StatusGroupHeader(props: { group: StatusGroup; count: number }) 
   }[props.group];
   return (
     <li className="status-group" data-group={props.group}>
-      <Icon aria-hidden />
-      {label}
-      <span>{props.count}</span>
+      <button type="button" aria-expanded={!props.collapsed} onClick={props.onToggle}>
+        <Icon aria-hidden />
+        {label}
+        <ChevronRightIcon aria-hidden />
+        <span>{props.count}</span>
+      </button>
     </li>
   );
 }

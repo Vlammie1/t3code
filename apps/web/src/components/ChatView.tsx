@@ -1,5 +1,13 @@
 import { Mascot } from "../redesign/Mascot";
+import { ContextFullNotice, isContextFullError } from "../redesign/notices";
 import { SidePanel } from "../redesign/SidePanel";
+import {
+  SIDE_PANEL_MEDIA_QUERY,
+  type SideTab,
+  sideTabOf,
+  useSidePanelVisibility,
+} from "../redesign/sidePanelState";
+import { SideTabs } from "../redesign/SideTabs";
 import { UsageStrip } from "../redesign/UsageStrip";
 import {
   composerRequiresModifier,
@@ -433,6 +441,7 @@ import {
   getThreadErrorBannerKey,
   isThreadErrorBannerDismissedForSession,
   shouldShowThreadErrorBanner,
+  dismissThreadErrorBannerForSession,
 } from "./chat/ThreadErrorBanner";
 import { QueuedRunsControl, type QueuedRunsControlHandle } from "./chat/QueuedRunsControl";
 import { useThreadLinkedPullRequest } from "./pullRequest/useThreadLinkedPullRequest";
@@ -1349,11 +1358,20 @@ export default function ChatView(props: ChatViewProps) {
   const rightPanelPresence = usePanelPresence(
     rightPanelOpen && activeThreadRef !== null,
     storedRightPanelState,
-    panelAnimationsActive,
+    // The overview takes the closed panel's place at the same width, so nothing slides.
+    false,
     activeThreadKey,
     panelAnimationDurationMs,
   );
   const rightPanelPresent = rightPanelPresence.present;
+  const [sidePanelVisibility, setSidePanelVisibility] = useSidePanelVisibility();
+  const sidePanelFits = useMediaQuery(SIDE_PANEL_MEDIA_QUERY);
+  const sidePanelVisible =
+    sidePanelFits &&
+    !rightPanelPresent &&
+    isServerThread &&
+    !embedded &&
+    sidePanelVisibility === "open";
   const rightPanelControlsInPanel =
     shouldUsePlanSidebarSheet && rightPanelPresent && rightPanelOpen;
   const rightPanelControlsAtRoot = rightPanelPresent && !shouldUsePlanSidebarSheet;
@@ -2140,7 +2158,9 @@ export default function ChatView(props: ChatViewProps) {
   )
     ? activeProviderStatus
     : null;
-  const hasTimelineTopBanner = Boolean(timelineThreadError) || visibleProviderStatus !== null;
+  const contextIsFull = isContextFullError(timelineThreadError);
+  const hasTimelineTopBanner =
+    (Boolean(timelineThreadError) && !contextIsFull) || visibleProviderStatus !== null;
   const activeProjectCwd = activeProject?.workspaceRoot ?? null;
   const activeThreadWorktreePath = activeThread?.worktreePath ?? null;
   const activeWorkspaceRoot = activeThreadWorktreePath ?? activeProjectCwd ?? undefined;
@@ -4173,7 +4193,7 @@ export default function ChatView(props: ChatViewProps) {
     threadPanelPopoverHandle,
     threadPanelShortcutLabel: shortcutLabelForCommand(keybindings, "threadPanel.toggle"),
     rightPanelAvailable: activeProject !== null,
-    rightPanelOpen,
+    rightPanelOpen: rightPanelOpen || sidePanelVisible,
     rightPanelShortcutLabel: shortcutLabelForCommand(keybindings, "rightPanel.toggle"),
     onToggleTerminal: toggleTerminalVisibilityStable,
     onToggleThreadPanel: toggleThreadPanelStable,
@@ -4201,6 +4221,29 @@ export default function ChatView(props: ChatViewProps) {
     >
       {panelToggleControls}
     </WorkspaceTitlebarControls>
+  );
+  const rightPanelWidthStorageKey = settings.sharedPanelWidth
+    ? undefined
+    : `t3code:preview-panel-width:${activeThreadKey}`;
+  const selectSideTab = (tab: SideTab) => {
+    if (tab === "images") {
+      setSidePanelVisibility("open");
+      closePreviewPanelStable();
+      return;
+    }
+    const opened = rightPanelState.surfaces.findLast((surface) => sideTabOf(surface) === tab);
+    if (opened) activateRightPanelSurfaceStable(opened);
+    else if (tab === "files") addFilesSurfaceStable();
+    else if (tab === "browser") createBrowserSurface();
+    else if (tab === "changes") addDiffSurfaceStable();
+    else if (tab === "terminal") addTerminalSurfaceStable();
+  };
+  const sideTabs = (active: SideTab) => (
+    <SideTabs
+      active={active}
+      browserAvailable={canOperatePreview && browserAvailable}
+      onSelect={selectSideTab}
+    />
   );
   const workspaceFileDropHandlers = makeWorkspaceFileDropHandlers({
     setDragActive: setIsWorkspaceFileDragActive,
@@ -4319,14 +4362,15 @@ export default function ChatView(props: ChatViewProps) {
             <ThreadFind stepRef={findStepRef} onClose={focusComposerStable} />
             {isWorkspaceFileDragActive ? <WorkspaceFileDropOverlay /> : null}
             <ChatBannerLane
-              onCompactContext={compactDisabled ? null : onComposerCompactContextStable}
               environmentId={activeThread.environmentId}
               providerStatus={visibleProviderStatus}
               providerStatusDismissalKey={providerStatusDismissalKey}
               onOpenProviderSetup={openProviderSetupStable}
               threadId={activeThread.id}
               threadError={
-                workspaceError && threadErrorIsServerRuntimeError ? null : timelineThreadError
+                contextIsFull || (workspaceError && threadErrorIsServerRuntimeError)
+                  ? null
+                  : timelineThreadError
               }
               threadErrorClass={
                 threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorClass ?? null) : null
@@ -4533,6 +4577,16 @@ export default function ChatView(props: ChatViewProps) {
                     />
                     <div className="relative">
                       {isDraftHeroState ? <Mascot /> : null}
+                      {contextIsFull ? (
+                        <ContextFullNotice
+                          onCompact={compactDisabled ? null : onComposerCompactContextStable}
+                          onDismiss={() => {
+                            setThreadError(activeThread.id, null);
+                            dismissThreadErrorBannerForSession(threadErrorBannerKey);
+                            setThreadErrorBannerDismissTick((tick) => tick + 1);
+                          }}
+                        />
+                      ) : null}
                       {isDraftHeroState ? null : (
                         <UsageStrip
                           provider={activeProviderStatus}
@@ -4971,7 +5025,7 @@ export default function ChatView(props: ChatViewProps) {
         ) : null}
       </div>
 
-      {!rightPanelPresent && isServerThread && activeThreadRef && !embedded ? (
+      {sidePanelVisible && activeThreadRef ? (
         <SidePanel
           threadRef={activeThreadRef}
           workspaceRoot={activeWorkspaceRoot}
@@ -4979,11 +5033,10 @@ export default function ChatView(props: ChatViewProps) {
           branch={activeThread?.branch ?? null}
           contextPercent={activeContextWindow?.usedPercentage ?? null}
           turnCount={turnDiffSummaries.filter((summary) => summary.files.length > 0).length}
-          browserAvailable={canOperatePreview && browserAvailable}
-          onFiles={addFilesSurfaceStable}
-          onBrowser={() => createBrowserSurface()}
+          widthStorageKey={rightPanelWidthStorageKey}
+          tabs={sideTabs("images")}
           onChanges={addDiffSurfaceStable}
-          onTerminal={addTerminalSurfaceStable}
+          onExpandImage={onExpandDraftImage}
         />
       ) : null}
       {rightPanelPresent && activeThreadRef && !embedded ? (
@@ -4993,8 +5046,11 @@ export default function ChatView(props: ChatViewProps) {
           sheet={shouldUsePlanSidebarSheet}
           workspaceLayoutElement={workspaceLayoutElement}
           // `undefined` selects the hook's single app-wide key.
-          widthStorageKey={
-            settings.sharedPanelWidth ? undefined : `t3code:preview-panel-width:${activeThreadKey}`
+          widthStorageKey={rightPanelWidthStorageKey}
+          header={
+            sidePanelFits && isServerThread && !shouldUsePlanSidebarSheet
+              ? sideTabs(renderedRightPanelSurface ? sideTabOf(renderedRightPanelSurface) : "other")
+              : undefined
           }
           sheetAnimationDurationMs={panelAnimationsActive ? panelAnimationDurationMs : 0}
           onCloseSheet={closePreviewPanelStable}

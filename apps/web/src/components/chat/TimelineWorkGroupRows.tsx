@@ -846,15 +846,14 @@ function WorkGroupHeader(props: {
       aria-expanded={props.expanded}
       onClick={props.onToggle}
       icon={
-        <ToolActivityIconView
-          icon={props.toolIcon}
-          fallbackName={props.iconName}
-          className="size-4 shrink-0 stroke-2 text-icon-muted"
-          muted
-        />
-      }
-      label={
-        <span className="flex min-w-0 items-center gap-1.5">
+        // The first icon keeps the single icon's place, so the steps below line up with it.
+        <span className="flex items-center gap-2 px-1">
+          <ToolActivityIconView
+            icon={props.toolIcon}
+            fallbackName={props.iconName}
+            className="size-4 shrink-0 stroke-2 text-icon-muted"
+            muted
+          />
           {props.extraIconNames?.map((name) => (
             <ToolActivityIconView
               key={name}
@@ -864,11 +863,15 @@ function WorkGroupHeader(props: {
               muted
             />
           ))}
-          <span className="truncate">{props.label}</span>
+        </span>
+      }
+      label={
+        <span className="block truncate">
+          {props.label}
           <ChevronRightIcon
             aria-hidden
             className={cn(
-              "size-3 shrink-0 text-icon-muted transition-transform duration-200",
+              "ms-1.5 inline size-3 align-[-0.05em] text-icon-muted transition-transform duration-200",
               props.expanded && "rotate-90",
             )}
           />

@@ -1,3 +1,4 @@
+import { useRightPanelStore } from "../../rightPanelStore";
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import { workEntryIconName } from "@t3tools/client-runtime/work-log/entry-icon";
 import { WorkLogDetails, WorkLogRow } from "./WorkLog";
@@ -961,6 +962,11 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               cwd={ctx.markdownCwd}
               workspaceRoot={workspaceRoot}
               onOpenToolDiff={ctx.onOpenToolDiff}
+              onOpenFile={
+                threadRef
+                  ? (path) => useRightPanelStore.getState().openFile(threadRef, path)
+                  : undefined
+              }
               onImageExpand={expandImage}
               source={ctx.turnItemSource}
               rowLabel={previewText}

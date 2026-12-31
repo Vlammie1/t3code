@@ -301,6 +301,8 @@
 
 /* An opened tool group reads as one card with a line per step. */
 [data-tool-group-scroll] {
+  /* Puts each step's icon right under the group's first icon. */
+  margin-inline-start: -25px;
   border: 1px solid var(--border);
   border-radius: 14px !important;
   background: rgb(0 0 0 / 14%);
@@ -449,10 +451,20 @@
   display: flex;
   gap: 22px;
   width: 100%;
-  padding: 0 18px 9px;
+  position: relative;
+  padding: 7px 18px 9px;
   font-size: 0.75rem;
   color: var(--muted-foreground);
   cursor: pointer;
+}
+/* The chat scrolls underneath, so the line and the gap to the box are solid. */
+.usage-strip::before {
+  content: "";
+  position: absolute;
+  inset: 0 -8px -22px;
+  z-index: -1;
+  background: var(--background);
+  box-shadow: 0 0 9px 5px var(--background);
 }
 .usage-meter {
   display: flex;
@@ -536,6 +548,26 @@
   font-weight: 600;
   color: var(--sidebar-foreground);
 }
+.status-group button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+.status-group svg:last-of-type {
+  width: 11px;
+  height: 11px;
+  color: var(--sidebar-muted-foreground) !important;
+  transition: transform 200ms;
+}
+.status-group [aria-expanded="true"] svg:last-of-type {
+  transform: rotate(90deg);
+}
+.status-group ~ .status-group {
+  margin-top: 8px;
+  border-top: 1px solid var(--sidebar-border);
+}
 .status-group svg {
   width: 15px;
   height: 15px;
@@ -561,6 +593,7 @@
   flex: none;
   flex-direction: column;
   min-height: 0;
+  width: var(--resizable-width);
   max-height: calc(100dvh - 2 * var(--redesign-gap));
   margin-inline-start: var(--redesign-gap);
   border: 1px solid var(--border);
@@ -666,7 +699,6 @@
   padding: 0 12px 14px;
 }
 .side-images {
-  height: 330px;
   margin: 0 -10px;
 }
 .side-section {
@@ -827,8 +859,8 @@
   color: var(--redesign-brass);
 }
 .context-notice {
-  width: min(44rem, calc(100% - 2rem));
-  margin: 12px auto 0;
+  width: 100%;
+  margin-bottom: 6px;
   padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: 16px;
@@ -973,6 +1005,92 @@
     transform: translateY(46px);
     opacity: 0;
   }
+}
+
+/* The panel keeps its tabs whichever one is open. */
+[data-side-header] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--workspace-topbar-height);
+  padding-inline-end: 12px;
+}
+[data-side-header] .side-tabs {
+  flex: 1;
+  min-width: 0;
+  padding-inline-end: 4px;
+}
+[data-side-header] .side-tabs button {
+  white-space: nowrap;
+}
+[data-right-panel-tabbar][hidden] {
+  display: none;
+}
+[data-preview-panel-mode="inline"] {
+  transition-property: none !important;
+}
+
+/* A changed file: its first lines, and the way into Files. */
+.file-card {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--code-background);
+}
+.file-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 6px 0 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.75rem;
+}
+.file-card-head > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.file-card-head > button,
+.file-card-more {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 8px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--foreground);
+  cursor: pointer;
+  transition: background 160ms;
+}
+.file-card-head > button {
+  background: var(--accent);
+}
+.file-card-head svg {
+  width: 13px;
+  height: 13px;
+}
+.file-card-head > button:hover,
+.file-card-more:hover {
+  background: color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+.file-card-more {
+  justify-content: center;
+  width: 100%;
+  height: 30px;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  color: var(--muted-foreground);
+}
+.file-card > p {
+  padding: 12px;
+  color: var(--muted-foreground);
 }
 
 /* Files: a calm explorer next to a roomy editor. */
