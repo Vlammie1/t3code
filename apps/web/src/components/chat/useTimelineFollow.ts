@@ -39,6 +39,8 @@ import type { TimelineEntry } from "../../session-logic";
 
 const TIMELINE_SCROLL_CANCEL_SENTINEL = Object.freeze({});
 
+type TimelineScrollIntent = "toward-end" | "away-from-end" | null;
+
 interface TimelineAnchor {
   readonly threadKey: string | null;
   readonly messageId: MessageId | null;
@@ -96,7 +98,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
   const showScrollDebouncer = useRef(
     new Debouncer(() => setShowScrollToBottom(true), { wait: 150 }),
   );
-  const timelineScrollIntentRef = useRef<"toward-end" | "away-from-end" | null>(null);
+  const timelineScrollIntentRef = useRef<TimelineScrollIntent>(null);
   const timelineScrollModeRef = useRef<TimelineScrollMode>("following-end");
   // State mirror of the follow mode refs. LegendList's maintainScrollAtEnd
   // re-pins on its own (independent of the refs), so the timeline needs a
@@ -116,8 +118,9 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     readonly userScrollGeneration: number;
   } | null>(null);
   const anchorScrollRestoreFrameRef = useRef<number | null>(null);
-  const cancelTimelineLiveFollowForUserNavigation = () => {
+  const cancelTimelineLiveFollowForUserNavigation = (intent: TimelineScrollIntent) => {
     cancelPositionRestoreRef.current?.();
+    timelineScrollIntentRef.current = intent;
     anchorUserScrollGenerationRef.current += 1;
     const wasProgrammaticScrollMode = timelineScrollModeRef.current !== "free-scrolling";
     timelineScrollModeRef.current = "free-scrolling";
@@ -133,6 +136,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
       anchorScrollRestoreFrameRef.current = null;
     }
     if (wasProgrammaticScrollMode) {
+      legendListRef.current?.cancelMaintainScrollAtEnd();
       // LegendList may run queued scrolls after user navigation. A new imperative
       // scroll cancels that queue; a missing item cancels without moving the view.
       void legendListRef.current?.scrollToItem({
@@ -154,6 +158,9 @@ export function useTimelineFollow(input: TimelineFollowInput) {
   };
   const cancelTimelineLiveFollowForUserNavigationStable = useStableCallback(
     cancelTimelineLiveFollowForUserNavigation,
+  );
+  const onManualNavigationStable = useStableCallback(() =>
+    cancelTimelineLiveFollowForUserNavigation(null),
   );
   const cancelTimelineLiveFollowForUserNavigationRef = useRef(
     cancelTimelineLiveFollowForUserNavigationStable,
@@ -218,13 +225,14 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     null,
   );
   const handlePageScrollStart = useEffectEvent((key: PageScrollKey) => {
-    timelineScrollIntentRef.current = key === "PageUp" ? "away-from-end" : "toward-end";
+    const intent = key === "PageUp" ? "away-from-end" : "toward-end";
+    timelineScrollIntentRef.current = intent;
     composerRef.current?.collapseForTimelineScrollKey(key);
     if (
       (key === "PageUp" && timelineRealContentOverflowsViewportStable()) ||
       !isTimelineAtLogicalEndStable()
     ) {
-      cancelTimelineLiveFollowForUserNavigationStable();
+      cancelTimelineLiveFollowForUserNavigationStable(intent);
     }
   });
   useEffect(() => {
@@ -257,6 +265,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
   const scrollToEnd = (animated: boolean = false) => {
     cancelPositionRestoreRef.current?.();
     isAtEndRef.current = true;
+    timelineScrollIntentRef.current = null;
     timelineScrollModeRef.current = "following-end";
     liveFollowUserScrollGenerationRef.current = anchorUserScrollGenerationRef.current;
     setTimelineLiveFollowEnabled(true);
@@ -284,6 +293,43 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     });
   };
   const scrollToEndStable = useStableCallback(scrollToEnd);
+  const onIsAtEndChange = (isAtEnd: boolean) => {
+    if (
+      !isAtEnd &&
+      liveFollowUserScrollGenerationRef.current === anchorUserScrollGenerationRef.current
+    ) {
+      showScrollDebouncer.current.cancel();
+      setShowScrollToBottom(false);
+      return;
+    }
+    if (isAtEndRef.current === isAtEnd) return;
+    // Rows collapsing mid-stream can carry a reader into the end band. Only their own
+    // movement back down resumes follow; a hovered frame hides its input from us.
+    if (
+      isAtEnd &&
+      timelineScrollIntentRef.current === "away-from-end" &&
+      !legendListRef.current?.getScrollableNode()?.querySelector("iframe:hover")
+    ) {
+      return;
+    }
+    isAtEndRef.current = isAtEnd;
+    if (isAtEnd) {
+      if (timelineScrollIntentRef.current === "toward-end") {
+        composerRef.current?.restoreAfterTimelineReachedEnd();
+      }
+      timelineScrollModeRef.current = "following-end";
+      liveFollowUserScrollGenerationRef.current = anchorUserScrollGenerationRef.current;
+      setTimelineLiveFollowEnabled(true);
+      setTimelineAnchor(releaseChatTimelineAnchor);
+      showScrollDebouncer.current.cancel();
+      setShowScrollToBottom(false);
+    } else {
+      timelineScrollModeRef.current = "free-scrolling";
+      liveFollowUserScrollGenerationRef.current = null;
+      showScrollDebouncer.current.maybeExecute();
+    }
+  };
+  const onIsAtEndChangeStable = useStableCallback(onIsAtEndChange);
   useEffect(() => {
     const composer = composerRef;
     let removeListeners: (() => void) | null = null;
@@ -301,8 +347,8 @@ export function useTimelineFollow(input: TimelineFollowInput) {
           }
           return;
         }
-        const handleManualNavigation = () => {
-          cancelTimelineLiveFollowForUserNavigationRef.current();
+        const handleManualNavigation = (intent: TimelineScrollIntent) => {
+          cancelTimelineLiveFollowForUserNavigationRef.current(intent);
         };
         // Only break follow for gestures that can move away from the live edge.
         // A spurious break emits no scroll event to re-arm follow, so streaming stops
@@ -321,12 +367,15 @@ export function useTimelineFollow(input: TimelineFollowInput) {
             timelineScrollIntentRef.current = "toward-end";
             if (isAtEndRef.current) {
               composer.current?.restoreAfterTimelineReachedEnd();
+            } else if (!viewportIsAwayFromEnd()) {
+              // Already at the bottom, so no scroll event follows to re-arm.
+              onIsAtEndChangeStable(true);
             }
           } else if (event.deltaY < 0) {
             timelineScrollIntentRef.current = "away-from-end";
           }
           if (event.deltaY < 0 && contentScrollsUp()) {
-            handleManualNavigation();
+            handleManualNavigation("away-from-end");
           }
         };
         // Touch direction isn't observable here (touchmove fires on any
@@ -335,7 +384,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
         // gets there within its first few events and later touchmoves break.
         const handleTouchMove = () => {
           if (viewportIsAwayFromEnd()) {
-            handleManualNavigation();
+            handleManualNavigation(null);
           }
         };
         // Scrollbar drags produce no wheel/touch events; they are the only
@@ -344,12 +393,12 @@ export function useTimelineFollow(input: TimelineFollowInput) {
         const handlePointerDown = (event: PointerEvent) => {
           if (event.target === scrollNode) {
             if (contentScrollsUp()) {
-              handleManualNavigation();
+              handleManualNavigation(null);
             }
             return;
           }
           if (viewportIsAwayFromEnd()) {
-            handleManualNavigation();
+            handleManualNavigation(timelineScrollIntentRef.current);
           }
         };
         // Keyboard scrolling (PageUp/Home/ArrowUp) bypasses wheel and
@@ -387,7 +436,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
             case "ArrowUp":
               timelineScrollIntentRef.current = "away-from-end";
               if (contentScrollsUp()) {
-                handleManualNavigation();
+                handleManualNavigation("away-from-end");
                 composer.current?.collapseForTimelineScrollKey(event.key);
               }
               break;
@@ -396,10 +445,11 @@ export function useTimelineFollow(input: TimelineFollowInput) {
             case "ArrowDown":
               timelineScrollIntentRef.current = "toward-end";
               if (viewportIsAwayFromEnd()) {
-                handleManualNavigation();
+                handleManualNavigation("toward-end");
               }
               composer.current?.collapseForTimelineScrollKey(event.key);
               if (isTimelineAtLogicalEndStable()) {
+                onIsAtEndChangeStable(true);
                 composer.current?.restoreAfterTimelineReachedEnd();
               }
               break;
@@ -430,7 +480,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
               scrollLength: scrollNode.clientHeight,
             }) === false
           ) {
-            handleManualNavigation();
+            handleManualNavigation(null);
           }
         };
         scrollNode.addEventListener("scroll", handleScroll, { passive: true });
@@ -467,6 +517,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     composerRef,
     isTimelineAtLogicalEndStable,
     legendListRef,
+    onIsAtEndChangeStable,
     timelineRealContentOverflowsViewportStable,
   ]);
 
@@ -561,35 +612,6 @@ export function useTimelineFollow(input: TimelineFollowInput) {
   };
   const onToolOutputCollapsedAtEndStable = useStableCallback(onToolOutputCollapsedAtEnd);
 
-  const onIsAtEndChange = (isAtEnd: boolean) => {
-    if (
-      !isAtEnd &&
-      liveFollowUserScrollGenerationRef.current === anchorUserScrollGenerationRef.current
-    ) {
-      showScrollDebouncer.current.cancel();
-      setShowScrollToBottom(false);
-      return;
-    }
-    if (isAtEndRef.current === isAtEnd) return;
-    isAtEndRef.current = isAtEnd;
-    if (isAtEnd) {
-      if (timelineScrollIntentRef.current === "toward-end") {
-        composerRef.current?.restoreAfterTimelineReachedEnd();
-      }
-      timelineScrollModeRef.current = "following-end";
-      liveFollowUserScrollGenerationRef.current = anchorUserScrollGenerationRef.current;
-      setTimelineLiveFollowEnabled(true);
-      setTimelineAnchor(releaseChatTimelineAnchor);
-      showScrollDebouncer.current.cancel();
-      setShowScrollToBottom(false);
-    } else {
-      timelineScrollModeRef.current = "free-scrolling";
-      liveFollowUserScrollGenerationRef.current = null;
-      showScrollDebouncer.current.maybeExecute();
-    }
-  };
-  const onIsAtEndChangeStable = useStableCallback(onIsAtEndChange);
-
   // timelineEntries leave out reasoning rows (their text is not in the
   // structure), and reasoning counts as tool activity, like any work row.
   const runningTurnHasReasoning =
@@ -649,6 +671,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
   /** Arms the anchor for a message the user just sent, before its run exists. */
   const anchorNewTurn = (threadKey: string, messageId: MessageId) => {
     isAtEndRef.current = true;
+    timelineScrollIntentRef.current = null;
     timelineScrollModeRef.current = "anchoring-new-turn";
     liveFollowUserScrollGenerationRef.current = anchorUserScrollGenerationRef.current;
     setTimelineLiveFollowEnabled(true);
@@ -664,7 +687,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     timelineLiveFollowEnabled,
     cancelPositionRestoreRef,
     isTimelineAtLogicalEndStable,
-    cancelTimelineLiveFollowForUserNavigationStable,
+    cancelTimelineLiveFollowForUserNavigationStable: onManualNavigationStable,
     onComposerPageScrollKeyDownStable,
     onComposerPageScrollKeyUpStable,
     onComposerPageScrollReleaseStable,

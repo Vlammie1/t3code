@@ -497,12 +497,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
     scheduleDisclosureSettle();
   };
 
-  const shouldRestoreVisibleContentPosition = (row: MessagesTimelineRow) => {
-    if (disclosurePinsEndRef.current) return false;
-    const disclosureAnchorKey = disclosureAnchorKeyRef.current;
-    return disclosureAnchorKey === null || row.id === disclosureAnchorKey;
-  };
-
   const onToggleTurnFold = (runId: RunId) => {
     suspendEndScrollMaintenanceForDisclosure(`turn-fold:${runId}`);
     setExpandedRunIds((existing) => {
@@ -730,10 +724,23 @@ const ConversationTimeline = memo(function ConversationTimeline({
         onSizeChanged: handleAnchorSizeChanged,
       }
     : undefined;
+  // The list anchors on the first row whose top is on screen. Inside a long streaming reply
+  // that is the activity row below it, which every new line pushes down.
+  const streamingRowIndex = liveFollowEnabled
+    ? -1
+    : rows.findLastIndex((row) => row.kind === "message" && row.message.streaming);
+  const canAnchorBesideStreamingRow = (_row: MessagesTimelineRow, index: number) =>
+    streamingRowIndex === -1 || index <= streamingRowIndex;
+  const shouldRestoreVisibleContentPosition = (row: MessagesTimelineRow, index: number) => {
+    if (disclosurePinsEndRef.current || !canAnchorBesideStreamingRow(row, index)) return false;
+    const disclosureAnchorKey = disclosureAnchorKeyRef.current;
+    return disclosureAnchorKey === null || row.id === disclosureAnchorKey;
+  };
   const maintainVisibleContentPosition = {
     data: true,
     size: true,
     shouldRestorePosition: shouldRestoreVisibleContentPosition,
+    canAnchorSizeChange: canAnchorBesideStreamingRow,
   };
   const timelineListFooter = (
     <TimelineListFooter composerInset={anchoredEndSpace ? 0 : contentInsetEndAdjustment}>

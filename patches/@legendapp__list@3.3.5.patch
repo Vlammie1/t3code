@@ -1618,11 +1618,65 @@ index 95465f2ab89ce41a10553f58af83618f7310e83c..d7cbe1cb43449cc29822b2646deabbdd
        }
      }
    }
+diff --git a/react.d.ts b/react.d.ts
+index b6c7481603f4119495551b3e4c1c071984c144af..225c8fb2400e899d2b8a588a569571f6b5825efd 100644
+--- a/react.d.ts
++++ b/react.d.ts
+@@ -467,6 +467,8 @@ interface MaintainVisibleContentPositionConfig<ItemT = any> {
+     data?: boolean;
+     size?: boolean;
+     shouldRestorePosition?: (item: ItemT, index: number, data: readonly ItemT[]) => boolean;
++    /** T3 patch: can opt out specific items from anchoring when a row changes size. */
++    canAnchorSizeChange?: (item: ItemT, index: number, data: readonly ItemT[]) => boolean;
+ }
+ interface AnchoredEndSpaceReadyInfo {
+     anchorIndex: number | undefined;
+@@ -607,6 +609,10 @@ type LegendListRef$1 = {
+      * Returns the internal state of the scroll virtualization.
+      */
+     getState(): LegendListState$1;
++    /**
++     * T3 patch: stops maintainScrollAtEnd at once, including a jump already queued for the next frame.
++     */
++    cancelMaintainScrollAtEnd(): void;
+     /**
+      * Reports an externally measured content inset. Pass null/undefined to clear.
+      * Values are merged on top of props/animated/native insets.
 diff --git a/react.js b/react.js
-index 914d2dafaafa001c9ab6791a0a0581659295e333..199aae77b3620b7c4bb2ecd96b82978c0430059a 100644
+index 914d2dafaafa001c9ab6791a0a0581659295e333..7b7e463b5237e606c70fa7884af9730fcf62bad0 100644
 --- a/react.js
 +++ b/react.js
-@@ -4702,7 +4702,8 @@ function maybeUpdateAnchoredEndSpace(ctx) {
+@@ -1452,6 +1452,7 @@ function doMaintainScrollAtEnd(ctx) {
+       const scrollAtRequest = state.scroll;
+       state.maintainingScrollAtEnd = pendingState;
+       requestAnimationFrame(() => {
++        if (state.maintainingScrollAtEnd !== pendingState) return;
+         const isStillWithinThreshold = peek$(ctx, "isWithinMaintainScrollAtEndThreshold");
+         const didScrollSinceRequest = state.scroll !== scrollAtRequest;
+         if (isStillWithinThreshold || !didScrollSinceRequest) {
+@@ -1660,7 +1661,7 @@ function prepareMVCP(ctx, dataChanged) {
+   const state = ctx.state;
+   const { idsInView, positions, props } = state;
+   const {
+-    maintainVisibleContentPosition: { data: mvcpData, size: mvcpScroll, shouldRestorePosition }
++    maintainVisibleContentPosition: { data: mvcpData, size: mvcpScroll, shouldRestorePosition, canAnchorSizeChange }
+   } = props;
+   const now = Date.now();
+   const enableMVCPAnchorLock = (!!dataChanged || !!state.mvcpAnchorLock);
+@@ -1687,7 +1688,11 @@ function prepareMVCP(ctx, dataChanged) {
+     } else if (scrollTarget !== void 0) {
+       targetId = getId(state, scrollTarget);
+     } else if (idsInView.length > 0 && state.didContainersLayout && !dataChanged) {
+-      targetId = idsInView.find((id) => indexByKey.get(id) !== void 0);
++      // T3 patch: a row below one that is still growing would drag the reader along with it.
++      targetId = idsInView.find((id) => {
++        const index = indexByKey.get(id);
++        return index !== void 0 && (!canAnchorSizeChange || canAnchorSizeChange(props.data[index], index, props.data));
++      });
+     }
+     if (dataChanged && idsInView.length > 0 && state.didContainersLayout) {
+       for (let i = 0; i < idsInView.length; i++) {
+@@ -4702,7 +4707,8 @@ function maybeUpdateAnchoredEndSpace(ctx) {
        contentBelowAnchor = Math.max(0, contentBelowAnchor - ctx.scrollAxisGap);
        contentBelowAnchor += (ctx.values.get("footerSize") || 0) + getStylePaddingEnd(state.props);
        isReady = !hasUnknownTailSize;
@@ -1632,7 +1686,7 @@ index 914d2dafaafa001c9ab6791a0a0581659295e333..199aae77b3620b7c4bb2ecd96b82978c
      } else if (anchorIndex >= 0) {
        isReady = false;
      }
-@@ -4722,6 +4723,12 @@ function maybeUpdateAnchoredEndSpace(ctx) {
+@@ -4722,6 +4728,12 @@ function maybeUpdateAnchoredEndSpace(ctx) {
        updateScroll(ctx, state.scroll, true, { markHasScrolled: false });
      }
      (_b = anchoredEndSpace == null ? void 0 : anchoredEndSpace.onReady) == null ? void 0 : _b.call(anchoredEndSpace, { anchorIndex: nextAnchorIndex, anchorKey: nextAnchorKey, size: nextSize });
@@ -1645,7 +1699,7 @@ index 914d2dafaafa001c9ab6791a0a0581659295e333..199aae77b3620b7c4bb2ecd96b82978c
    }
    return nextSize;
  }
-@@ -4956,7 +4963,8 @@ function measureContainersInLayoutEffect(ctx, targetContainerIds = null) {
+@@ -4956,7 +4968,8 @@ function measureContainersInLayoutEffect(ctx, targetContainerIds = null) {
      const itemKey = peek$(ctx, `containerItemKey${containerId}`);
      const element = viewRef == null ? void 0 : viewRef.current;
      if (itemKey !== void 0 && element) {
@@ -1655,7 +1709,7 @@ index 914d2dafaafa001c9ab6791a0a0581659295e333..199aae77b3620b7c4bb2ecd96b82978c
        setContainerLayoutBaseline(element, rect);
        measurements.push({
          containerId,
-@@ -4978,12 +4986,26 @@ var ContainerLayoutCoordinator = typedMemo(function ContainerLayoutCoordinatorCo
+@@ -4978,12 +4991,26 @@ var ContainerLayoutCoordinator = typedMemo(function ContainerLayoutCoordinatorCo
  }) {
    const ctx = useStateContext();
    const [containerLayoutEpoch] = useArr$(["containerLayoutEpoch"]);
@@ -1687,7 +1741,7 @@ index 914d2dafaafa001c9ab6791a0a0581659295e333..199aae77b3620b7c4bb2ecd96b82978c
      }
    }, [ctx, containerLayoutEpoch]);
    return children;
-@@ -5651,6 +5673,18 @@ var ContainerSlot = typedMemo(function ContainerSlot2(props) {
+@@ -5651,6 +5678,18 @@ var ContainerSlot = typedMemo(function ContainerSlot2(props) {
  });
  
  // src/utils/reordering.ts
@@ -1706,7 +1760,7 @@ index 914d2dafaafa001c9ab6791a0a0581659295e333..199aae77b3620b7c4bb2ecd96b82978c
  function sortDOMElements(container, indexByElement) {
    const elements = Array.from(container.children);
    if (elements.length <= 1) return elements;
-@@ -5690,9 +5724,9 @@ function sortDOMElements(container, indexByElement) {
+@@ -5690,9 +5729,9 @@ function sortDOMElements(container, indexByElement) {
          }
        }
        if (nextStableElement) {
@@ -1718,7 +1772,7 @@ index 914d2dafaafa001c9ab6791a0a0581659295e333..199aae77b3620b7c4bb2ecd96b82978c
        }
      }
    }
-@@ -6446,8 +6480,8 @@ function ScrollAdjust() {
+@@ -6446,8 +6485,8 @@ function ScrollAdjust() {
                window.getComputedStyle(contentNode)[axis.paddingEndProp]
              );
              const temporaryPaddingEnd = `${(currentPaddingEnd || 0) + pad}px`;
@@ -1728,11 +1782,63 @@ index 914d2dafaafa001c9ab6791a0a0581659295e333..199aae77b3620b7c4bb2ecd96b82978c
              void contentNode.offsetHeight;
              scrollBy();
              if (resetPaddingRafRef.current !== void 0) {
+@@ -7417,6 +7456,13 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
+       start: state.startNoBuffer,
+       startBuffered: state.startBuffered
+     }),
++    // T3 patch: drops a queued jump to the end. The prop is cleared too, because the render
++    // that turns it off can land after the next layout pass has queued another jump.
++    cancelMaintainScrollAtEnd: () => {
++      state.maintainingScrollAtEnd = void 0;
++      state.pendingMaintainScrollAtEnd = false;
++      state.props.maintainScrollAtEnd = void 0;
++    },
+     reportContentInset: (inset) => {
+       const didChange = setContentInsetOverride(ctx, inset);
+       updateScroll(ctx, state.scroll, true, { markHasScrolled: false });
+@@ -7607,6 +7653,7 @@ function normalizeMaintainVisibleContentPosition(value) {
+     return {
+       data: (_a3 = value.data) != null ? _a3 : false,
+       shouldRestorePosition: value.shouldRestorePosition,
++      canAnchorSizeChange: value.canAnchorSizeChange,
+       size: (_b = value.size) != null ? _b : true
+     };
+   }
 diff --git a/react.mjs b/react.mjs
-index 95465f2ab89ce41a10553f58af83618f7310e83c..a123bd3e9df510100d44dfae1f59b87e2e456cfc 100644
+index 95465f2ab89ce41a10553f58af83618f7310e83c..25b8144a42915b466edcb508a42bc2c981ba9554 100644
 --- a/react.mjs
 +++ b/react.mjs
-@@ -4681,7 +4681,8 @@ function maybeUpdateAnchoredEndSpace(ctx) {
+@@ -1431,6 +1431,7 @@ function doMaintainScrollAtEnd(ctx) {
+       const scrollAtRequest = state.scroll;
+       state.maintainingScrollAtEnd = pendingState;
+       requestAnimationFrame(() => {
++        if (state.maintainingScrollAtEnd !== pendingState) return;
+         const isStillWithinThreshold = peek$(ctx, "isWithinMaintainScrollAtEndThreshold");
+         const didScrollSinceRequest = state.scroll !== scrollAtRequest;
+         if (isStillWithinThreshold || !didScrollSinceRequest) {
+@@ -1639,7 +1640,7 @@ function prepareMVCP(ctx, dataChanged) {
+   const state = ctx.state;
+   const { idsInView, positions, props } = state;
+   const {
+-    maintainVisibleContentPosition: { data: mvcpData, size: mvcpScroll, shouldRestorePosition }
++    maintainVisibleContentPosition: { data: mvcpData, size: mvcpScroll, shouldRestorePosition, canAnchorSizeChange }
+   } = props;
+   const now = Date.now();
+   const enableMVCPAnchorLock = (!!dataChanged || !!state.mvcpAnchorLock);
+@@ -1666,7 +1667,11 @@ function prepareMVCP(ctx, dataChanged) {
+     } else if (scrollTarget !== void 0) {
+       targetId = getId(state, scrollTarget);
+     } else if (idsInView.length > 0 && state.didContainersLayout && !dataChanged) {
+-      targetId = idsInView.find((id) => indexByKey.get(id) !== void 0);
++      // T3 patch: a row below one that is still growing would drag the reader along with it.
++      targetId = idsInView.find((id) => {
++        const index = indexByKey.get(id);
++        return index !== void 0 && (!canAnchorSizeChange || canAnchorSizeChange(props.data[index], index, props.data));
++      });
+     }
+     if (dataChanged && idsInView.length > 0 && state.didContainersLayout) {
+       for (let i = 0; i < idsInView.length; i++) {
+@@ -4681,7 +4686,8 @@ function maybeUpdateAnchoredEndSpace(ctx) {
        contentBelowAnchor = Math.max(0, contentBelowAnchor - ctx.scrollAxisGap);
        contentBelowAnchor += (ctx.values.get("footerSize") || 0) + getStylePaddingEnd(state.props);
        isReady = !hasUnknownTailSize;
@@ -1742,7 +1848,7 @@ index 95465f2ab89ce41a10553f58af83618f7310e83c..a123bd3e9df510100d44dfae1f59b87e
      } else if (anchorIndex >= 0) {
        isReady = false;
      }
-@@ -4701,6 +4702,12 @@ function maybeUpdateAnchoredEndSpace(ctx) {
+@@ -4701,6 +4707,12 @@ function maybeUpdateAnchoredEndSpace(ctx) {
        updateScroll(ctx, state.scroll, true, { markHasScrolled: false });
      }
      (_b = anchoredEndSpace == null ? void 0 : anchoredEndSpace.onReady) == null ? void 0 : _b.call(anchoredEndSpace, { anchorIndex: nextAnchorIndex, anchorKey: nextAnchorKey, size: nextSize });
@@ -1755,7 +1861,7 @@ index 95465f2ab89ce41a10553f58af83618f7310e83c..a123bd3e9df510100d44dfae1f59b87e
    }
    return nextSize;
  }
-@@ -4935,7 +4942,8 @@ function measureContainersInLayoutEffect(ctx, targetContainerIds = null) {
+@@ -4935,7 +4947,8 @@ function measureContainersInLayoutEffect(ctx, targetContainerIds = null) {
      const itemKey = peek$(ctx, `containerItemKey${containerId}`);
      const element = viewRef == null ? void 0 : viewRef.current;
      if (itemKey !== void 0 && element) {
@@ -1765,7 +1871,7 @@ index 95465f2ab89ce41a10553f58af83618f7310e83c..a123bd3e9df510100d44dfae1f59b87e
        setContainerLayoutBaseline(element, rect);
        measurements.push({
          containerId,
-@@ -4957,12 +4965,26 @@ var ContainerLayoutCoordinator = typedMemo(function ContainerLayoutCoordinatorCo
+@@ -4957,12 +4970,26 @@ var ContainerLayoutCoordinator = typedMemo(function ContainerLayoutCoordinatorCo
  }) {
    const ctx = useStateContext();
    const [containerLayoutEpoch] = useArr$(["containerLayoutEpoch"]);
@@ -1797,7 +1903,7 @@ index 95465f2ab89ce41a10553f58af83618f7310e83c..a123bd3e9df510100d44dfae1f59b87e
      }
    }, [ctx, containerLayoutEpoch]);
    return children;
-@@ -5630,6 +5652,18 @@ var ContainerSlot = typedMemo(function ContainerSlot2(props) {
+@@ -5630,6 +5657,18 @@ var ContainerSlot = typedMemo(function ContainerSlot2(props) {
  });
  
  // src/utils/reordering.ts
@@ -1816,7 +1922,7 @@ index 95465f2ab89ce41a10553f58af83618f7310e83c..a123bd3e9df510100d44dfae1f59b87e
  function sortDOMElements(container, indexByElement) {
    const elements = Array.from(container.children);
    if (elements.length <= 1) return elements;
-@@ -5669,9 +5703,9 @@ function sortDOMElements(container, indexByElement) {
+@@ -5669,9 +5708,9 @@ function sortDOMElements(container, indexByElement) {
          }
        }
        if (nextStableElement) {
@@ -1828,7 +1934,7 @@ index 95465f2ab89ce41a10553f58af83618f7310e83c..a123bd3e9df510100d44dfae1f59b87e
        }
      }
    }
-@@ -6425,8 +6459,8 @@ function ScrollAdjust() {
+@@ -6425,8 +6464,8 @@ function ScrollAdjust() {
                window.getComputedStyle(contentNode)[axis.paddingEndProp]
              );
              const temporaryPaddingEnd = `${(currentPaddingEnd || 0) + pad}px`;
@@ -1838,6 +1944,28 @@ index 95465f2ab89ce41a10553f58af83618f7310e83c..a123bd3e9df510100d44dfae1f59b87e
              void contentNode.offsetHeight;
              scrollBy();
              if (resetPaddingRafRef.current !== void 0) {
+@@ -7396,6 +7435,13 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
+       start: state.startNoBuffer,
+       startBuffered: state.startBuffered
+     }),
++    // T3 patch: drops a queued jump to the end. The prop is cleared too, because the render
++    // that turns it off can land after the next layout pass has queued another jump.
++    cancelMaintainScrollAtEnd: () => {
++      state.maintainingScrollAtEnd = void 0;
++      state.pendingMaintainScrollAtEnd = false;
++      state.props.maintainScrollAtEnd = void 0;
++    },
+     reportContentInset: (inset) => {
+       const didChange = setContentInsetOverride(ctx, inset);
+       updateScroll(ctx, state.scroll, true, { markHasScrolled: false });
+@@ -7586,6 +7632,7 @@ function normalizeMaintainVisibleContentPosition(value) {
+     return {
+       data: (_a3 = value.data) != null ? _a3 : false,
+       shouldRestorePosition: value.shouldRestorePosition,
++      canAnchorSizeChange: value.canAnchorSizeChange,
+       size: (_b = value.size) != null ? _b : true
+     };
+   }
 diff --git a/reanimated.d.ts b/reanimated.d.ts
 index e5043320700b12f34f4c0babbc341f85ca8135c1..e8cbd461325a2e2e9ffd61de26a85ae4d108555c 100644
 --- a/reanimated.d.ts

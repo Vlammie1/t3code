@@ -3,13 +3,22 @@ import { onTestFinished } from "vite-plus/test";
 import { stubGlobal } from "../../../test/render";
 import { EnvironmentId, MessageId, RunId, ScheduledTaskId, ThreadId } from "@t3tools/contracts";
 import type { LegendListRef } from "@legendapp/list/react";
-import { createRef, Profiler, type ComponentProps, type ReactElement } from "react";
+import {
+  createRef,
+  Profiler,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactElement,
+} from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 
 import { act, render } from "../../../test/render";
 import { MessagesTimeline } from "./MessagesTimeline";
+import { useTimelineFollow } from "./useTimelineFollow";
 import { makeStreamingTimelineFixture } from "../../test-fixtures";
 import { deriveTimelineEntriesFromVisibleTurnItems } from "../../session-logic";
 import { remarkThoughtPreview } from "./TimelineWorkEntryRow.logic";
@@ -681,4 +690,144 @@ it("renders automatic compaction as one live divider that finishes with its reas
     .toBeVisible();
   expect(container.querySelectorAll('[role="separator"]')).toHaveLength(1);
   expect(container.textContent).not.toContain("Compacting before");
+});
+
+describe("MessagesTimeline live follow", () => {
+  const paragraphs = (lines: number, id: string) =>
+    message(
+      Array.from({ length: lines }, (_, index) => `Line ${index}`).join("\n\n"),
+      { role: "assistant", streaming: true },
+      id,
+    );
+  const reply = (lines: number, tailLines = 0) => [
+    paragraphs(lines, "streaming-reply"),
+    ...(tailLines > 0 ? [paragraphs(tailLines, "tail")] : []),
+  ];
+
+  async function renderFollowing() {
+    const props = baseProps();
+    let following = true;
+    function FollowingTimeline({ entries }: { readonly entries: Entry[] }) {
+      const [anchor, setTimelineAnchor] = useState<{
+        readonly threadKey: string | null;
+        readonly messageId: MessageId | null;
+      }>({ threadKey: props.routeThreadKey, messageId: null });
+      const follow = useTimelineFollow({
+        legendListRef: props.listRef,
+        composerRef: useRef(null),
+        composerOverlayElement: null,
+        composerTimelineInset: 0,
+        routeThreadKey: props.routeThreadKey,
+        activeThreadKey: props.routeThreadKey,
+        activeThreadId: ThreadId.make("thread-follow"),
+        isServerThread: false,
+        serverProjection: null,
+        threadStatus: "live",
+        activeActivityRun: null,
+        activeRunningTurnId: null,
+        timelineEntries: entries,
+        timelineAnchorMessageId: anchor.messageId,
+        setTimelineAnchor,
+      });
+      useLayoutEffect(() => {
+        following = follow.timelineLiveFollowEnabled;
+      });
+      return (
+        <MessagesTimeline
+          {...props}
+          isWorking
+          timelineEntries={entries}
+          liveFollowEnabled={follow.timelineLiveFollowEnabled}
+          cancelPositionRestoreRef={follow.cancelPositionRestoreRef}
+          onIsAtEndChange={follow.onIsAtEndChangeStable}
+          onManualNavigation={follow.cancelTimelineLiveFollowForUserNavigationStable}
+        />
+      );
+    }
+    await using cleanup = new AsyncDisposableStack();
+    const screen = cleanup.use(await renderElement(<FollowingTimeline entries={reply(120)} />));
+    const viewport: HTMLElement = props.listRef.current!.getScrollableNode();
+    const distanceFromEnd = () =>
+      viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop;
+    const push = (lines: number, tailLines?: number) =>
+      screen.rerender(<FollowingTimeline entries={reply(lines, tailLines)} />);
+    const stream = async (lines: number, tailLines?: number) => {
+      const before = viewport.scrollHeight;
+      await push(lines, tailLines);
+      // The list corrects the reader's offset in the pass that repositions the rows.
+      await vi.waitFor(() => {
+        expect(viewport.scrollHeight).not.toBe(before);
+        const { data, positionAtIndex, sizeAtIndex } = props.listRef.current!.getState();
+        const last = data.length - 1;
+        expect(positionAtIndex(last)).toBe(positionAtIndex(last - 1) + sizeAtIndex(last - 1));
+      });
+    };
+    const wheel = (deltaY: number) => {
+      viewport.dispatchEvent(new WheelEvent("wheel", { deltaY, bubbles: true }));
+      viewport.scrollTop += deltaY;
+    };
+    await vi.waitFor(() => {
+      expect(viewport.scrollHeight).toBeGreaterThan(2_000);
+      expect(distanceFromEnd()).toBeLessThan(2);
+    });
+    // Scrolling up only releases follow once the hook's listeners are attached.
+    await stream(130);
+    await vi.waitFor(() => expect(distanceFromEnd()).toBeLessThan(2));
+    const owned = cleanup.move();
+    return {
+      viewport,
+      distanceFromEnd,
+      push,
+      stream,
+      wheel,
+      isFollowing: () => following,
+      [Symbol.asyncDispose]: () => owned.disposeAsync(),
+    };
+  }
+
+  it("holds the reading position while the reply grows below it", async () => {
+    await using timeline = await renderFollowing();
+    timeline.wheel(-300);
+    await vi.waitFor(() => expect(timeline.isFollowing()).toBe(false));
+    const readingAt = timeline.viewport.scrollTop;
+    for (const lines of [140, 150, 160]) await timeline.stream(lines);
+    expect(timeline.viewport.scrollTop).toBe(readingAt);
+    expect(timeline.distanceFromEnd()).toBeGreaterThan(1_000);
+  });
+
+  it("drops a queued jump to the end when the reader scrolls up", async () => {
+    await using timeline = await renderFollowing();
+    await timeline.push(140);
+    timeline.wheel(-300);
+    const readingAt = timeline.viewport.scrollTop;
+    await vi.waitFor(() => expect(timeline.isFollowing()).toBe(false));
+    await timeline.stream(150);
+    await timeline.stream(160);
+    expect(timeline.isFollowing()).toBe(false);
+    expect(Math.abs(timeline.viewport.scrollTop - readingAt)).toBeLessThan(2);
+  });
+
+  it("stays released when rows collapse below the reader", async () => {
+    await using timeline = await renderFollowing();
+    await timeline.stream(130, 10);
+    await vi.waitFor(() => expect(timeline.distanceFromEnd()).toBeLessThan(2));
+    timeline.wheel(-300);
+    await vi.waitFor(() => expect(timeline.isFollowing()).toBe(false));
+    await timeline.stream(130);
+    await vi.waitFor(() => expect(timeline.distanceFromEnd()).toBeLessThan(40));
+    await timeline.stream(130, 10);
+    await timeline.stream(130, 20);
+    expect(timeline.isFollowing()).toBe(false);
+    expect(timeline.distanceFromEnd()).toBeGreaterThan(300);
+  });
+
+  it("follows again once the reader scrolls back to the end", async () => {
+    await using timeline = await renderFollowing();
+    timeline.wheel(-300);
+    await vi.waitFor(() => expect(timeline.isFollowing()).toBe(false));
+    timeline.wheel(1_000);
+    await vi.waitFor(() => expect(timeline.isFollowing()).toBe(true));
+    await timeline.stream(160);
+    await vi.waitFor(() => expect(timeline.distanceFromEnd()).toBeLessThan(2));
+  });
 });
