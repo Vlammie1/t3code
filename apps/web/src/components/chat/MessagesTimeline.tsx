@@ -803,6 +803,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     worktreeSetup,
     toolCallVisibility,
     foldBackgroundUpdates,
+    foldFinishedTurns: false,
     revealedMessageId,
   });
   const rows = useStableRows(rawRows, listIdentityKey);
