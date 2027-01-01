@@ -1161,13 +1161,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     props.wokeAt,
     gt,
   );
-  const shouldRecede = shouldRecedeThreadListRow({
-    status,
-    isUnread,
-    isWoke,
-    isActive: props.isActive,
-    isSelected,
-  });
+  // The Active group already says a chat is running; only what is done and seen steps back.
+  const isRunning = status === "preparing" || status === "working" || status === "waiting";
+  const shouldRecede =
+    !isRunning &&
+    shouldRecedeThreadListRow({
+      status,
+      isUnread,
+      isWoke,
+      isActive: props.isActive,
+      isSelected,
+    });
   const isWokeStatus = topStatus?.icon === "woke";
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
@@ -1373,9 +1377,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           : shouldRecede
             ? "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
             : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover",
-    shouldRecede &&
-      (status === "preparing" || status === "working") &&
-      "opacity-70 transition-opacity hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none",
     isFileDragOver && "ring-1 ring-inset ring-primary/70",
     isFileDragOver && !props.isActive && !isSelected && "bg-sidebar-row-hover",
     props.sortable?.isDragging &&

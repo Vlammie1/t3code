@@ -171,4 +171,18 @@ describe("statusGroupOf", () => {
     });
     expect(ordered.map((t) => t.id)).toEqual(["t-unseen", "t-seen"]);
   });
+
+  it("puts an older chat that was just used above a newer one", () => {
+    const newer = makeThread({
+      id: "t-newer",
+      createdAt: "2026-04-10T12:00:00.000Z",
+      latestUserMessageAt: "2026-04-10T12:00:00.000Z",
+    });
+    const resumed = makeThread({
+      id: "t-resumed",
+      createdAt: "2026-04-01T09:00:00.000Z",
+      latestUserMessageAt: "2026-04-10T13:00:00.000Z",
+    });
+    expect(sortByStatusGroup([newer, resumed]).map((t) => t.id)).toEqual(["t-resumed", "t-newer"]);
+  });
 });

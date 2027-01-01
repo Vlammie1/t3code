@@ -15,6 +15,20 @@ const Visibility = Schema.Literals(["open", "overview", "surface"]);
 export const useSidePanelVisibility = () =>
   useLocalStorage("t3code:redesign:side-panel", "open" as typeof Visibility.Type, Visibility);
 
+const TOGGLE_MS = 400;
+let toggleTimer = 0;
+
+/**
+ * Only the user folding the panel in or out slides it. Another tab or another chat puts its panel
+ * at the same place at once.
+ */
+export function markPanelToggled() {
+  const root = document.documentElement;
+  root.dataset.panelToggled = "true";
+  window.clearTimeout(toggleTimer);
+  toggleTimer = window.setTimeout(() => delete root.dataset.panelToggled, TOGGLE_MS);
+}
+
 export function sideTabOf(surface: RightPanelSurface): SideTab {
   switch (surface.kind) {
     case "files":

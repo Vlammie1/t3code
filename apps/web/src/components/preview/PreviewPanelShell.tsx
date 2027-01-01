@@ -29,7 +29,6 @@ interface PreviewPanelShellProps {
   maximized?: boolean;
   inlineSize?: PreviewPanelInlineSize;
   open?: boolean;
-  swapped?: boolean;
   /** Resolve the return target after unmount, when controls hidden by the panel are visible again. */
   restoreFocusOnUnmount?: (origin: HTMLElement | null) => HTMLElement | null;
   /** Use a distinct key per surface to keep remembered widths independent. */
@@ -220,7 +219,6 @@ function PreviewPanelShellFrame(
       data-preview-panel-mode={props.mode}
       data-preview-panel-maximized={maximized ? "true" : "false"}
       data-panel-open={open ? "true" : "false"}
-      data-panel-swapped={props.swapped ? "true" : undefined}
     >
       {isInline && !maximized ? <RightPanelResizeHandle handlers={handlers} /> : null}
       {/* Content stays pinned to the right edge, so closing uncovers the chat

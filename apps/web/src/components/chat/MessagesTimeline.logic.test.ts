@@ -1183,7 +1183,7 @@ describe("deriveMessagesTimelineRows", () => {
     ]);
   });
 
-  it("shows images the agent viewed outside their collapsed tool group", () => {
+  it("shows images the agent viewed on their collapsed tool group", () => {
     const threadId = ThreadId.make("viewed-images-thread");
     const runId = RunId.make("viewed-images-run");
     const at = (second: number) =>
@@ -1278,18 +1278,18 @@ describe("deriveMessagesTimelineRows", () => {
         turnDiffSummaries: [],
         supportsConversationRollback: false,
       });
-      return rows.flatMap((row, index) =>
-        row.kind === "viewed-images"
-          ? [{ after: rows[index - 1]?.kind, paths: row.images.map(({ path }) => path) }]
+      return rows.flatMap((row) =>
+        "viewedImages" in row && row.viewedImages
+          ? [{ on: row.kind, paths: row.viewedImages.map(({ path }) => path) }]
           : [],
       );
     };
     const paths = ["/repo/docs/sidebar.png", "/repo/docs/topbar.png"];
 
-    expect(viewedImages(false)).toEqual([{ after: "work-live", paths }]);
+    expect(viewedImages(false)).toEqual([{ on: "work-live", paths }]);
     // A settled turn's fold keeps hiding its work, images included, until it is opened.
     expect(viewedImages(true)).toEqual([]);
-    expect(viewedImages(true, new Set([runId]))).toEqual([{ after: "work-toggle", paths }]);
+    expect(viewedImages(true, new Set([runId]))).toEqual([{ on: "work-toggle", paths }]);
   });
 
   it("reuses one activity row for initial thinking and the latest tool", () => {

@@ -47,7 +47,11 @@ import { openDeviceSetupDialog } from "./ChatOverlayHosts";
 import { previewEnvironment } from "../../state/preview";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { ChatShortcutCommands } from "./useChatShortcuts";
-import { SIDE_PANEL_MEDIA_QUERY, useSidePanelVisibility } from "../../redesign/sidePanelState";
+import {
+  markPanelToggled,
+  SIDE_PANEL_MEDIA_QUERY,
+  useSidePanelVisibility,
+} from "../../redesign/sidePanelState";
 interface RightPanelActionsInput {
   readonly activeThreadRef: ScopedThreadRef | null;
   readonly activeProject: EnvironmentProject | null;
@@ -282,6 +286,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   const [sidePanel, setSidePanel] = useSidePanelVisibility();
   const toggleRightPanel = () => {
     if (!activeThreadRef) return;
+    markPanelToggled();
     // Beside the chat, a closed panel shows its overview; the toggle folds either one away.
     const hasOverview =
       isServerThread && !embedded && view.matchMedia(SIDE_PANEL_MEDIA_QUERY).matches;

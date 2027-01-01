@@ -41,6 +41,8 @@ import {
   workLogEntryIsToolLike,
 } from "../../session-logic";
 import ChatMarkdown from "../ChatMarkdown";
+import { thoughtTail } from "../../redesign/thoughtTail";
+import { closeDisclosure, Disclosure, markDisclosureOpened } from "../../redesign/Disclosure";
 import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { findRevealRef } from "./markdownFindContext";
@@ -79,7 +81,6 @@ import {
   TimelineRowCtx,
   TimelineRowActivityCtx,
   WorkGroupViewCtx,
-  type TimelineRow,
   type TimelineWorkEntry,
 } from "./timelineRowContext";
 import { MESSAGE_HEADING_LEVEL, TimelineRowTimestamp } from "./TimelineRowParts";
@@ -374,39 +375,6 @@ export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: WorkEn
   );
 });
 
-export function ViewedImagesTimelineRow({
-  row,
-}: {
-  row: Extract<TimelineRow, { kind: "viewed-images" }>;
-}) {
-  const { threadRef, workspaceRoot, onImageExpand } = use(TimelineRowCtx);
-  if (!threadRef) return null;
-  return (
-    <div className="flex flex-wrap items-start gap-2 px-0.5" data-image-gallery>
-      {row.images.map(({ path, pending, dimensions }) => {
-        const image = resolveViewedImageAsset(path, {
-          threadId: threadRef.threadId,
-          workspaceRoot,
-        });
-        return image ? (
-          <ChatMarkdownAssetImage
-            key={path}
-            environmentId={threadRef.environmentId}
-            resource={image.resource}
-            pending={pending}
-            alt={image.alt}
-            srcFragment={image.srcFragment}
-            knownSize={dimensions}
-            workspaceRoot={workspaceRoot}
-            maxHeightRem={10}
-            onImageExpand={onImageExpand}
-          />
-        ) : null;
-      })}
-    </div>
-  );
-}
-
 function WorkEntryLogRow(props: WorkEntryRowProps) {
   const { workEntry, workspaceRoot, displayLabel, groupAnchorKey } = props;
   const ctx = use(TimelineRowCtx);
@@ -441,13 +409,21 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const [labelCutOff, setLabelCutOff] = useState(false);
   const toggleExpanded = () => {
     const next = !expanded;
-    if (groupView) groupView.onToggleEntry();
-    else if (groupAnchorKey !== undefined) ctx.onToggleWorkEntry(groupAnchorKey);
-    if (next) expandedEntries.add(workEntry.id);
-    else expandedEntries.delete(workEntry.id);
-    if (!next && workEntry.projectedItem?.item.type === "file_change") setLabelCutOff(false);
-    setExpanded(next);
-    syncLayout();
+    const commit = () => {
+      if (groupView) groupView.onToggleEntry();
+      else if (groupAnchorKey !== undefined) ctx.onToggleWorkEntry(groupAnchorKey);
+      if (next) expandedEntries.add(workEntry.id);
+      else expandedEntries.delete(workEntry.id);
+      if (!next && workEntry.projectedItem?.item.type === "file_change") setLabelCutOff(false);
+      setExpanded(next);
+      syncLayout();
+    };
+    if (next) {
+      markDisclosureOpened(workEntry.id);
+      commit();
+      return;
+    }
+    closeDisclosure(workEntry.id, commit);
   };
   const isReasoning = workEntry.itemType === "reasoning";
   const questionHeading = workEntry.questionAnswer
@@ -460,7 +436,11 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
         : gt`Thought`
       : questionHeading || (displayLabel ?? workEntryDisplayLabel(workEntry, workspaceRoot, m));
   const thoughtPreview =
-    isReasoning && !expanded ? sliceThoughtPreviewSource(workEntry.detail ?? previewText) : null;
+    isReasoning && !expanded
+      ? workEntry.toolLifecycleStatus === "inProgress"
+        ? thoughtTail(workEntry.detail ?? previewText, 110)
+        : sliceThoughtPreviewSource(workEntry.detail ?? previewText)
+      : null;
   const item = workEntry.projectedItem?.item;
   const labelOnly = item !== undefined && inspectorRepeatsLabel(item, previewText);
   // An opened edit row wraps a cut-off file name, since its panel no longer repeats the path.
@@ -921,72 +901,76 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
         </>
       }
     >
-      {expanded && viewedImage && threadRef ? (
-        <WorkLogDetails kind="media">
-          <ChatMarkdownAssetImage
-            environmentId={threadRef.environmentId}
-            resource={viewedImage.resource}
-            alt={viewedImage.alt}
-            srcFragment={viewedImage.srcFragment}
-            knownSize={workEntryViewedImageDimensions(workEntry)}
-            workspaceRoot={workspaceRoot}
-            maxHeightRem={16}
-            onImageExpand={expandImage}
-          />
-        </WorkLogDetails>
-      ) : null}
-      {(expanded || ctx.findActive) && workEntry.questionAnswer ? (
-        <QuestionAnswerHistory
-          answer={workEntry.questionAnswer}
-          questions={userInputRequestQuestions(workEntry.structuredPayload)}
-          hidden={!expanded}
-          revealRef={findRevealRef(() => {
-            if (!expanded) toggleExpanded();
-          })}
-        />
-      ) : null}
-      {expanded && isReasoning ? <ReasoningTraceContent entries={[workEntry]} /> : null}
-      {expanded &&
-      !isReasoning &&
-      !labelOnly &&
-      !workEntry.questionAnswer &&
-      canExpandProjectedItem &&
-      (expandedBody ||
-        showsPlainToolOutput ||
-        (workEntry.projectedItem && plainOutput === undefined)) ? (
-        <WorkLogDetails kind={item?.type === "file_change" ? "compact-panel" : "panel"}>
-          {workEntry.projectedItem && plainOutput === undefined ? (
-            <V2ItemInspector
-              projectedItem={workEntry.projectedItem}
-              environmentId={ctx.activeThreadEnvironmentId}
-              cwd={ctx.markdownCwd}
-              workspaceRoot={workspaceRoot}
-              onOpenToolDiff={ctx.onOpenToolDiff}
-              onOpenFile={
-                threadRef
-                  ? (path) => useRightPanelStore.getState().openFile(threadRef, path)
-                  : undefined
-              }
-              onImageExpand={expandImage}
-              source={ctx.turnItemSource}
-              rowLabel={previewText}
+      {expanded || (ctx.findActive && workEntry.questionAnswer) ? (
+        <Disclosure name={workEntry.id}>
+          {expanded && viewedImage && threadRef ? (
+            <WorkLogDetails kind="media">
+              <ChatMarkdownAssetImage
+                environmentId={threadRef.environmentId}
+                resource={viewedImage.resource}
+                alt={viewedImage.alt}
+                srcFragment={viewedImage.srcFragment}
+                knownSize={workEntryViewedImageDimensions(workEntry)}
+                workspaceRoot={workspaceRoot}
+                maxHeightRem={16}
+                onImageExpand={expandImage}
+              />
+            </WorkLogDetails>
+          ) : null}
+          {(expanded || ctx.findActive) && workEntry.questionAnswer ? (
+            <QuestionAnswerHistory
+              answer={workEntry.questionAnswer}
+              questions={userInputRequestQuestions(workEntry.structuredPayload)}
+              hidden={!expanded}
+              revealRef={findRevealRef(() => {
+                if (!expanded) toggleExpanded();
+              })}
             />
-          ) : showsPlainToolOutput && workEntry.projectedItem ? (
-            <FetchedToolOutput
-              projectedItem={workEntry.projectedItem}
-              environmentId={ctx.activeThreadEnvironmentId}
-              fileRead={fileRead}
-              cwd={ctx.markdownCwd ?? workspaceRoot}
-              workspaceRoot={workspaceRoot}
-              fallbackBody={plainBody}
-              onImageExpand={expandImage}
-              source={ctx.turnItemSource}
-              showsViewedImage={Boolean(viewedImage)}
-            />
-          ) : (
-            plainBody
-          )}
-        </WorkLogDetails>
+          ) : null}
+          {expanded && isReasoning ? <ReasoningTraceContent entries={[workEntry]} /> : null}
+          {expanded &&
+          !isReasoning &&
+          !labelOnly &&
+          !workEntry.questionAnswer &&
+          canExpandProjectedItem &&
+          (expandedBody ||
+            showsPlainToolOutput ||
+            (workEntry.projectedItem && plainOutput === undefined)) ? (
+            <WorkLogDetails kind={item?.type === "file_change" ? "compact-panel" : "panel"}>
+              {workEntry.projectedItem && plainOutput === undefined ? (
+                <V2ItemInspector
+                  projectedItem={workEntry.projectedItem}
+                  environmentId={ctx.activeThreadEnvironmentId}
+                  cwd={ctx.markdownCwd}
+                  workspaceRoot={workspaceRoot}
+                  onOpenToolDiff={ctx.onOpenToolDiff}
+                  onOpenFile={
+                    threadRef
+                      ? (path) => useRightPanelStore.getState().openFile(threadRef, path)
+                      : undefined
+                  }
+                  onImageExpand={expandImage}
+                  source={ctx.turnItemSource}
+                  rowLabel={previewText}
+                />
+              ) : showsPlainToolOutput && workEntry.projectedItem ? (
+                <FetchedToolOutput
+                  projectedItem={workEntry.projectedItem}
+                  environmentId={ctx.activeThreadEnvironmentId}
+                  fileRead={fileRead}
+                  cwd={ctx.markdownCwd ?? workspaceRoot}
+                  workspaceRoot={workspaceRoot}
+                  fallbackBody={plainBody}
+                  onImageExpand={expandImage}
+                  source={ctx.turnItemSource}
+                  showsViewedImage={Boolean(viewedImage)}
+                />
+              ) : (
+                plainBody
+              )}
+            </WorkLogDetails>
+          ) : null}
+        </Disclosure>
       ) : null}
     </WorkLogRow>
   );

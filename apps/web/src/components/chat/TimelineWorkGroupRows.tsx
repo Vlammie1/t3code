@@ -8,7 +8,6 @@ import { WorkLogButton, WorkLogList, WorkLogRow } from "./WorkLog";
 import type { ToolActivityIcon } from "@t3tools/contracts/providerRuntime";
 import type { WorktreeSetupSnapshot } from "@t3tools/contracts/worktreeSetup";
 import {
-  liveThoughtLine,
   resolveViewedImageAsset,
   workEntriesViewedImagePaths,
 } from "@t3tools/client-runtime/work-log/presentation";
@@ -23,7 +22,6 @@ import { memo, use, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { workEntryDisplayIndicatesToolFailure } from "../../session-logic";
 import ChatMarkdown from "../ChatMarkdown";
-import { escapeAsterisksOutsideMath } from "~/markdown/wordsHast";
 import { assetMediaActionsSource } from "./ChatMarkdownMedia";
 import { ChevronDownIcon, ChevronRightIcon, Minimize2Icon, XIcon } from "lucide-react";
 import { Button } from "../ui/button";
@@ -40,6 +38,7 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Spinner } from "../ui/spinner";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
 import { cn } from "~/lib/utils";
+import { thoughtTail } from "../../redesign/thoughtTail";
 import { textDirection, type TextDirection } from "~/textDirection";
 import { type TimestampFormat } from "@t3tools/contracts/settings";
 import {
@@ -139,16 +138,15 @@ const groupedWorkEntryHeight = 28;
 const workGroupOverflowAllowance = 2 * groupedWorkEntryHeight;
 const workGroupOverflowAllowanceVar = "--work-group-overflow-allowance";
 
-// The thumbnail strip below the group is its own virtualized row, so the gallery an expanded
-// entry opens is built from the same entries rather than from the strip's mounted images.
-function useWorkGroupViewedImages(
-  groupedEntries: ReadonlyArray<TimelineWorkEntry>,
+/** The gallery items of images the agent viewed, by path. */
+export function useViewedImageItems(
+  paths: ReadonlyArray<string>,
 ): ReadonlyArray<WorkGroupViewedImage> {
   const { threadRef, workspaceRoot, activeThreadEnvironmentId } = use(TimelineRowCtx);
   const gt = useGT();
   const fallbackName = gt({ context: "fallback name of an image without alt text" })`image`;
   const viewed = threadRef
-    ? workEntriesViewedImagePaths(groupedEntries).flatMap((path) => {
+    ? paths.flatMap((path) => {
         const asset = resolveViewedImageAsset(path, {
           threadId: threadRef.threadId,
           workspaceRoot,
@@ -222,7 +220,7 @@ function ExpandedWorkGroupEntries({
     });
   }
 
-  const viewedImages = useWorkGroupViewedImages(groupedEntries);
+  const viewedImages = useViewedImageItems(workEntriesViewedImagePaths(groupedEntries));
   const groupView = {
     state: viewState,
     viewedImages,
@@ -694,6 +692,20 @@ function LiveActivityContent({
   );
 }
 
+const THOUGHT_FADE_CHARS = 260;
+
+/** A finished thought arrives shortened to its opening; keep the text it was streaming with. */
+function useFullThought(thought: TimelineWorkEntry | undefined): string {
+  const item = thought?.projectedItem?.item;
+  const shortened = item?.type === "reasoning" && item.textOmitted === true;
+  const text = thought?.detail ?? "";
+  const [streamed, setStreamed] = useState({ id: "", text: "" });
+  if (thought && !shortened && (streamed.id !== thought.id || streamed.text !== text)) {
+    setStreamed({ id: thought.id, text });
+  }
+  return shortened && streamed.id === thought?.id ? streamed.text : text;
+}
+
 export function LiveWorkEntryTimelineRow({
   row,
 }: {
@@ -708,6 +720,7 @@ export function LiveWorkEntryTimelineRow({
     ctx.activeThreadEnvironmentId,
     ctx.threadRef !== null,
   );
+  const thoughtText = useFullThought(row.thought);
   const label = liveWorkEntryLabel(row.entry, ctx.workspaceRoot, row.active, m, ctx.windowsHost);
   const threadLabel = threadReadLabel(label, row.entry, threadTarget, m);
 
@@ -717,10 +730,7 @@ export function LiveWorkEntryTimelineRow({
   if (pendingApproval) return <TimelinePendingApprovalRow approval={pendingApproval} />;
 
   const failed = workEntryDisplayIndicatesToolFailure(row.entry);
-  const thoughtLine =
-    row.thought && !row.expanded
-      ? liveThoughtLine(row.thought.detail ?? "", sliceThoughtPreviewSource)
-      : "";
+  const thoughtLine = row.thought && !row.expanded ? thoughtTail(thoughtText) : "";
   const thoughtIsStatus = thoughtLine !== "" && row.entry === row.thought;
   const thoughtPreview =
     !thoughtIsStatus && row.entry.itemType === "reasoning"
@@ -755,14 +765,12 @@ export function LiveWorkEntryTimelineRow({
             </span>
           }
           label={
-            <span className="line-clamp-4 w-fit text-start" dir={textDirection(thoughtLine)}>
-              <ChatMarkdown
-                inline
-                text={escapeAsterisksOutsideMath(thoughtLine)}
-                cwd={ctx.markdownCwd}
-                parseRawHtml={false}
-                extensions={thoughtPreviewMarkdown(gt`Thought`, "text")}
-              />
+            <span
+              data-thought-tail
+              data-long={thoughtLine.length > THOUGHT_FADE_CHARS || undefined}
+              dir={textDirection(thoughtLine)}
+            >
+              <span>{thoughtLine}</span>
             </span>
           }
           wrapLabel

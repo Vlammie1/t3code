@@ -76,6 +76,7 @@ import {
 import { formatShortTimestamp } from "../../timestampFormat";
 import { getTriggerDisplayModelName } from "./providerIconUtils";
 import { ProviderInstanceIcon, providerTextColor } from "./ProviderInstanceIcon";
+import { subagentReport } from "../../redesign/subagentRelay";
 import { cn } from "~/lib/utils";
 import { ThreadNameLink } from "./ThreadNameLink";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
@@ -562,7 +563,7 @@ function SubagentTimelineLink(props: {
   const request = !props.event && threadId ? requests?.get(threadId) : undefined;
   const attention = request === "approval" ? gt`Needs approval` : request ? gt`Needs input` : null;
   const statusLabel = props.event?.label ?? attention ?? m(subagentStatusVisual(liveStatus).label);
-  const result = (agent?.result ?? props.result)?.trim();
+  const result = subagentReport(agent?.result ?? props.result);
   const progress = (agent?.progress ?? props.progress)?.trim();
   const settled = SETTLED_SUBAGENT_STATUSES.has(status ?? liveStatus);
   const rawDetail = settled ? result || progress : progress || result;
@@ -589,7 +590,7 @@ function SubagentTimelineLink(props: {
       model={agent?.executedModel ?? agent?.model ?? null}
       modelSelection={agent?.modelSelection}
       status={liveStatus}
-      result={agent?.result ?? props.result}
+      result={result ?? null}
       progress={agent?.progress ?? props.progress}
     />
   );
@@ -668,7 +669,7 @@ function SubagentTimelineLink(props: {
       />
     ),
     label: (
-      <span className="flex min-w-0 items-baseline gap-2">
+      <span data-subagent-row>
         <span
           className="min-w-0 truncate font-medium text-foreground"
           dir={textDirection(props.title)}

@@ -8,6 +8,9 @@ import {
   useSidePanelVisibility,
 } from "../redesign/sidePanelState";
 import { SideTabs } from "../redesign/SideTabs";
+import { promptCacheWindow } from "../redesign/promptCache";
+import { SidePanelSubagents } from "../redesign/SidePanelSubagents";
+import { SubagentReply } from "../redesign/SubagentReply";
 import { UsageStrip } from "../redesign/UsageStrip";
 import {
   composerRequiresModifier,
@@ -792,6 +795,9 @@ export default function ChatView(props: ChatViewProps) {
     serverProjection,
     activeProviderThread,
   );
+  const activePromptCache = serverProjection
+    ? promptCacheWindow(keptProviderTurns(serverProjection))
+    : null;
   const serverConversationRows = useQuietThreadVisibleTurnItemsValue(
     routeThreadDetailRef,
     selectConversationRows,
@@ -1384,24 +1390,6 @@ export default function ChatView(props: ChatViewProps) {
     sidePanelAnimationMs,
   );
   const sidePanelPresent = sidePanelPresence.present;
-  const [rightPanelSwap, setRightPanelSwap] = useState(() => ({
-    rightOpen: rightPanelOpen,
-    sideVisible: sidePanelVisible,
-    swapped: false,
-  }));
-  if (
-    rightPanelSwap.rightOpen !== rightPanelOpen ||
-    rightPanelSwap.sideVisible !== sidePanelVisible
-  ) {
-    const swapped =
-      (rightPanelSwap.rightOpen && !rightPanelOpen && sidePanelVisible) ||
-      (rightPanelSwap.sideVisible && !sidePanelVisible && rightPanelOpen);
-    setRightPanelSwap({
-      rightOpen: rightPanelOpen,
-      sideVisible: sidePanelVisible,
-      swapped,
-    });
-  }
   const rightPanelControlsInPanel =
     shouldUsePlanSidebarSheet && rightPanelPresent && rightPanelOpen;
   const rightPanelControlsAtRoot = rightPanelPresent && !shouldUsePlanSidebarSheet;
@@ -4616,9 +4604,13 @@ export default function ChatView(props: ChatViewProps) {
                           }}
                         />
                       ) : null}
-                      {isDraftHeroState ? null : (
+                      {isDraftHeroState || embedded ? null : (
                         <UsageStrip
+                          environmentId={environmentId}
                           provider={activeProviderStatus}
+                          working={isWorking}
+                          cache={activePromptCache}
+                          placement="above"
                           onOpen={() => void openUsageLimits()}
                         />
                       )}
@@ -4661,6 +4653,18 @@ export default function ChatView(props: ChatViewProps) {
                                       />
                                     ) : null
                                   }
+                                />
+                              ) : null}
+                              {showProviderSubagentBar &&
+                              serverThread?.lineage.parentThreadId != null ? (
+                                <SubagentReply
+                                  parentRef={scopeThreadRef(
+                                    environmentId,
+                                    serverThread.lineage.parentThreadId,
+                                  )}
+                                  childThreadId={serverThread.id}
+                                  runtimeMode={runtimeMode}
+                                  title={serverThread.title}
                                 />
                               ) : null}
                               {!composerMounted ? null : (
@@ -4926,6 +4930,16 @@ export default function ChatView(props: ChatViewProps) {
                           </div>
                         </ComposerSurface.Shell>
                       </div>
+                      {isDraftHeroState && !embedded ? (
+                        <UsageStrip
+                          environmentId={environmentId}
+                          provider={activeProviderStatus}
+                          working={isWorking}
+                          cache={null}
+                          placement="below"
+                          onOpen={() => void openUsageLimits()}
+                        />
+                      ) : null}
                       {isDraftHeroState && composerBannerItems.length > 0 ? (
                         // Out of flow, like the headline, so a notice never moves the centered composer.
                         // Short windows keep the notice in flow so it can use the space above.
@@ -5072,7 +5086,6 @@ export default function ChatView(props: ChatViewProps) {
       {sidePanelPresent && activeThreadRef ? (
         <SidePanel
           open={sidePanelVisible}
-          swapped={rightPanelSwap.swapped}
           threadRef={activeThreadRef}
           workspaceRoot={activeWorkspaceRoot}
           summaries={turnDiffSummaries}
@@ -5081,6 +5094,13 @@ export default function ChatView(props: ChatViewProps) {
           turnCount={turnDiffSummaries.filter((summary) => summary.files.length > 0).length}
           widthStorageKey={rightPanelWidthStorageKey}
           tabs={sideTabs("images")}
+          subagents={
+            <SidePanelSubagents
+              threadRef={activeThreadRef}
+              onOpen={(childThreadId) => void onOpenRelatedThreadStable(childThreadId)}
+              onShowAll={addSubagentsSurfaceStable}
+            />
+          }
           onChanges={addDiffSurfaceStable}
           onExpandImage={onExpandDraftImage}
         />
@@ -5101,7 +5121,6 @@ export default function ChatView(props: ChatViewProps) {
           sheetAnimationDurationMs={panelAnimationsActive ? panelAnimationDurationMs : 0}
           onCloseSheet={closePreviewPanelStable}
           open={rightPanelOpen}
-          swapped={rightPanelSwap.swapped}
           keybindings={keybindings}
           getShortcutContext={getShortcutContextStable}
           maximized={rightPanelMaximized}

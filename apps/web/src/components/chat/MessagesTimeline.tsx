@@ -159,7 +159,8 @@ import {
   LiveWorkEntryTimelineRow,
   WorkGroupToggleTimelineRow,
 } from "./TimelineWorkGroupRows";
-import { ViewedImagesTimelineRow } from "./TimelineWorkEntryRow";
+import { closeDisclosure, Disclosure, markDisclosureOpened } from "../../redesign/Disclosure";
+import { ViewedImageThumbs } from "../../redesign/ViewedImageThumbs";
 import { UserMessageRow } from "./TimelineUserMessageRow";
 import {
   AssistantTimelineRow,
@@ -613,16 +614,22 @@ const ConversationTimeline = memo(function ConversationTimeline({
     setRunFolds((folds) => toggleRunFold(folds, runId));
   };
   const onToggleWorkGroup = (groupId: string, anchorKey: string) => {
-    preserveDisclosurePosition(anchorKey, true);
-    setExpandedWorkGroupIds((existing) => {
-      const next = new Set(existing);
-      if (next.has(groupId)) {
-        next.delete(groupId);
-      } else {
-        next.add(groupId);
-      }
-      return next;
-    });
+    const expands = !expandedWorkGroupIds.has(groupId);
+    const commit = () => {
+      preserveDisclosurePosition(anchorKey, true);
+      setExpandedWorkGroupIds((existing) => {
+        const next = new Set(existing);
+        if (expands) next.add(groupId);
+        else next.delete(groupId);
+        return next;
+      });
+    };
+    if (expands) {
+      markDisclosureOpened(`${groupId}:details`);
+      commit();
+      return;
+    }
+    closeDisclosure(`${groupId}:details`, commit);
   };
   const onToggleAttemptFold = (attemptId: RunAttemptId) => {
     preserveDisclosurePosition(`attempt-fold:${attemptId}`);
@@ -2209,6 +2216,21 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
   const isExpandedToolGroupHeader =
     (row.kind === "work-toggle" || row.kind === "work-live" || row.kind === "thinking") &&
     row.expanded === true;
+  const work =
+    row.kind === "work" ? (
+      <WorkGroupSection
+        anchorKey={row.id}
+        groupedEntries={row.groupedEntries}
+        isExpandedToolGroup={row.isExpandedToolGroup}
+        displayLabel={row.displayLabel}
+      />
+    ) : row.kind === "work-live" ? (
+      <LiveWorkEntryTimelineRow row={row} />
+    ) : row.kind === "work-toggle" ? (
+      <WorkGroupToggleTimelineRow row={row} />
+    ) : row.kind === "thinking" ? (
+      <ThinkingTimelineRow row={row} />
+    ) : null;
 
   return (
     <div
@@ -2229,8 +2251,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
                   row.kind === "html-render" ||
                   row.kind === "sent-message" ||
                   row.kind === "home-widget" ||
-                  row.kind === "mcp-app" ||
-                  row.kind === "viewed-images"
+                  row.kind === "mcp-app"
                 ? "pb-2"
                 : "pb-4",
         (row.kind === "message" && row.message.role === "assistant") ||
@@ -2256,17 +2277,14 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
                 : "standalone"
           }
         >
-          {row.kind === "work" ? (
-            <WorkGroupSection
-              anchorKey={row.id}
-              groupedEntries={row.groupedEntries}
-              isExpandedToolGroup={row.isExpandedToolGroup}
-              displayLabel={row.displayLabel}
-            />
-          ) : null}
-          {row.kind === "work-live" ? <LiveWorkEntryTimelineRow row={row} /> : null}
-          {row.kind === "work-toggle" ? <WorkGroupToggleTimelineRow row={row} /> : null}
-          {row.kind === "thinking" ? <ThinkingTimelineRow row={row} /> : null}
+          {row.kind === "work" && isExpandedToolGroup ? (
+            <Disclosure name={row.id}>{work}</Disclosure>
+          ) : (
+            <div className="flex items-start gap-3">
+              <div className="min-w-0 flex-1">{work}</div>
+              {row.viewedImages ? <ViewedImageThumbs images={row.viewedImages} /> : null}
+            </div>
+          )}
         </WorkLogBlock>
       ) : null}
       {row.kind === "turn-fold" ? <TurnFoldTimelineRow key={row.id} row={row} /> : null}
@@ -2281,7 +2299,6 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "html-render" ? <HtmlRenderTimelineRow row={row} /> : null}
       {row.kind === "sent-message" ? <SentMessageTimelineRow row={row} /> : null}
       {row.kind === "home-widget" ? <HomeWidgetTimelineRow /> : null}
-      {row.kind === "viewed-images" ? <ViewedImagesTimelineRow row={row} /> : null}
       {row.kind === "mcp-app" ? <McpAppTimelineRow row={row} /> : null}
       {row.kind === "working" ? <WorkingTimelineRow row={row} /> : null}
       {row.kind === "worktree-setup" ? <WorktreeSetupTimelineRow row={row} /> : null}

@@ -11,6 +11,7 @@ import {
   type ProjectBrief,
   type ProjectUpdateBriefInput,
 } from "@t3tools/contracts/project";
+import { useHiddenProjects } from "../../redesign/hiddenProjects";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
@@ -61,6 +62,7 @@ export function ProjectHubPage({
   const threads = useThreadShellsForProjectRefs([projectRef]);
   const primaryEnvironmentId = useAtomValue(primaryEnvironmentIdAtom);
   const handleNewThread = useNewThreadHandler();
+  const hiddenProjects = useHiddenProjects();
   const updateBrief = useAtomCommand(projectEnvironment.updateBrief, { reportFailure: false });
   const [saving, setSaving] = useState(false);
 
@@ -105,6 +107,11 @@ export function ProjectHubPage({
           </>
         ) : null}
       </WorkspaceBreadcrumb>
+      {project && hiddenProjects.isHidden(project.id) ? (
+        <Button size="sm" variant="outline" onClick={() => hiddenProjects.show(project.id)}>
+          Show in sidebar
+        </Button>
+      ) : null}
       {project && brief ? (
         <Button size="sm" variant="outline" onClick={() => void handleNewThread(projectRef)}>
           <PlusIcon />

@@ -124,6 +124,8 @@ export function LiveDictation(props: {
     if (!current?.socket || current.socket.readyState !== WebSocket.OPEN) return close();
     current.stream?.getTracks().forEach((track) => track.stop());
     current.socket.send(JSON.stringify({ type: "CloseStream" }));
+    // Left running, the five-minute limit would cut off a later dictation.
+    window.clearTimeout(current.stop);
     current.stop = window.setTimeout(closeStable, 2_500);
   };
 

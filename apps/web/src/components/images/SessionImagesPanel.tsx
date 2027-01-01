@@ -78,8 +78,16 @@ export function SessionImagesPanel(props: {
     );
   }
 
+  const groups = [
+    { origin: "attached", label: gt`Sent by you` },
+    { origin: "read", label: gt`Viewed by the agent` },
+  ]
+    .map((group) => ({ ...group, images: images.filter(({ origin }) => origin === group.origin) }))
+    .filter((group) => group.images.length > 0);
+  const groupImages = images.filter(({ origin }) => origin === selected.origin);
+  const groupIndex = groupImages.indexOf(selected);
   const step = (delta: number) => {
-    const next = images[(selectedIndex + delta + images.length) % images.length];
+    const next = groupImages[(groupIndex + delta + groupImages.length) % groupImages.length];
     if (next) setSelectedId(next.id);
   };
   const expand = () => {
@@ -123,21 +131,18 @@ export function SessionImagesPanel(props: {
       className="flex flex-col gap-3 p-3 outline-none"
     >
       <div className="flex min-w-0 items-center gap-2">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="text-sm font-medium break-all text-foreground">{selected.name}</span>
-          <span className="text-xs text-muted-foreground">
-            {selected.origin === "read" ? gt`Read by the agent` : gt`Sent by you`}
-          </span>
-        </div>
+        <span className="min-w-0 flex-1 text-sm font-medium break-all text-foreground">
+          {selected.name}
+        </span>
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-          {selectedIndex + 1} / {images.length}
+          {groupIndex + 1} / {groupImages.length}
         </span>
         <div className="flex shrink-0 items-center">
           <Button
             size="icon-sm"
             variant="ghost-muted"
             aria-label={gt`Previous image`}
-            disabled={images.length < 2}
+            disabled={groupImages.length < 2}
             onClick={() => step(-1)}
           >
             <ChevronLeftIcon />
@@ -146,7 +151,7 @@ export function SessionImagesPanel(props: {
             size="icon-sm"
             variant="ghost-muted"
             aria-label={gt`Next image`}
-            disabled={images.length < 2}
+            disabled={groupImages.length < 2}
             onClick={() => step(1)}
           >
             <ChevronRightIcon />
@@ -175,29 +180,43 @@ export function SessionImagesPanel(props: {
         </span>
       </button>
 
-      <div className="-mx-3 flex shrink-0 gap-2 overflow-x-auto px-3 py-1.5 [scrollbar-width:none]">
-        {images.map((image, index) => (
-          <button
-            key={image.id}
-            ref={(element) => {
-              if (element) thumbRefs.current.set(image.id, element);
-              else thumbRefs.current.delete(image.id);
-            }}
-            type="button"
-            aria-label={gt`Show image ${{ index: index + 1 }}: ${{ name: image.name }}`}
-            aria-current={image.id === selected.id}
-            onClick={() => setSelectedId(image.id)}
-            className={cn(
-              "relative size-14 shrink-0 overflow-hidden rounded-xl bg-foreground/5 transition-[opacity,box-shadow] duration-200",
-              image.id === selected.id
-                ? "ring-2 ring-primary ring-offset-2 ring-offset-background"
-                : "opacity-60 hover:opacity-100",
-            )}
-          >
-            <SessionImageView src={srcs[index] ?? null} alt="" className="size-full object-cover" />
-          </button>
-        ))}
-      </div>
+      {groups.map((group) => (
+        <section key={group.origin} className="flex min-w-0 flex-col gap-1">
+          <h3 className="flex items-baseline justify-between text-xs font-semibold text-foreground">
+            {group.label}
+            <span className="font-normal text-muted-foreground tabular-nums">
+              {group.images.length}
+            </span>
+          </h3>
+          <div className="-mx-3 flex shrink-0 gap-2 overflow-x-auto px-3 py-1.5 [scrollbar-width:none]">
+            {group.images.map((image, index) => (
+              <button
+                key={image.id}
+                ref={(element) => {
+                  if (element) thumbRefs.current.set(image.id, element);
+                  else thumbRefs.current.delete(image.id);
+                }}
+                type="button"
+                aria-label={gt`Show image ${{ index: index + 1 }}: ${{ name: image.name }}`}
+                aria-current={image.id === selected.id}
+                onClick={() => setSelectedId(image.id)}
+                className={cn(
+                  "relative size-14 shrink-0 overflow-hidden rounded-xl bg-foreground/5 transition-[opacity,box-shadow] duration-200",
+                  image.id === selected.id
+                    ? "ring-2 ring-primary ring-offset-2 ring-offset-background"
+                    : "opacity-60 hover:opacity-100",
+                )}
+              >
+                <SessionImageView
+                  src={srcs[images.indexOf(image)] ?? null}
+                  alt=""
+                  className="size-full object-cover"
+                />
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }

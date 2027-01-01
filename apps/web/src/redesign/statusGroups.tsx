@@ -1,6 +1,7 @@
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { hasUnseenRunFailure } from "@t3tools/client-runtime/state/thread-settled";
+import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
 import { useGT } from "gt-react";
 import * as Schema from "effect/Schema";
@@ -72,7 +73,10 @@ export function statusGroupOf(
     : "finished";
 }
 
-/** Stable: chats keep their own order inside a group. */
+const activityMs = (thread: EnvironmentThreadShell) =>
+  Date.parse(resolveThreadActivityTimestamp(thread) ?? thread.createdAt);
+
+/** Newest activity first inside a group: the same moment as the time on the row. */
 export function sortByStatusGroup(
   threads: readonly EnvironmentThreadShell[],
   localLastVisitedAtById?: Readonly<Record<string, string>>,
@@ -80,7 +84,9 @@ export function sortByStatusGroup(
   const localOf = (thread: EnvironmentThreadShell) =>
     localLastVisitedAtById?.[scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))];
   return ORDER.flatMap((group) =>
-    threads.filter((thread) => statusGroupOf(thread, localOf(thread)) === group),
+    threads
+      .filter((thread) => statusGroupOf(thread, localOf(thread)) === group)
+      .toSorted((left, right) => activityMs(right) - activityMs(left)),
   );
 }
 

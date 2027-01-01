@@ -520,7 +520,7 @@ export function resolveTimelineMinimapHasPersistentGutter(sideGutter: number): b
   return Math.round(sideGutter) >= TIMELINE_MINIMAP_PERSISTENT_GUTTER;
 }
 
-const TIMELINE_MINIMAP_HIT_STRIP_LEFT = 32;
+const TIMELINE_MINIMAP_HIT_STRIP_LEFT = 10;
 const TIMELINE_MINIMAP_HIT_STRIP_MAX_WIDTH = 40;
 const TIMELINE_MINIMAP_NAVIGATION_REACH = 14;
 
@@ -624,6 +624,7 @@ type MessagesTimelineRowContent =
       groupedEntries: WorkLogEntry[];
       isExpandedToolGroup: boolean;
       displayLabel?: string;
+      viewedImages?: ReadonlyArray<ViewedImage>;
     }
   | {
       kind: "work-live";
@@ -635,6 +636,7 @@ type MessagesTimelineRowContent =
       expanded: boolean;
       active: boolean;
       thought?: WorkLogEntry;
+      viewedImages?: ReadonlyArray<ViewedImage>;
     }
   | {
       kind: "working";
@@ -652,6 +654,7 @@ type MessagesTimelineRowContent =
       label?: string;
       groupId?: string;
       expanded?: boolean;
+      viewedImages?: ReadonlyArray<ViewedImage>;
     }
   | {
       kind: "work-toggle";
@@ -670,13 +673,7 @@ type MessagesTimelineRowContent =
       /** The group's tool source, so a client can show an icon the provider didn't send. */
       toolSourceKey?: string;
       hasFailure: boolean;
-    }
-  | {
-      /** Images the agent opened in the tool group above, kept visible while the group is collapsed. */
-      kind: "viewed-images";
-      id: string;
-      createdAt: string;
-      images: ReadonlyArray<ViewedImage>;
+      viewedImages?: ReadonlyArray<ViewedImage>;
     }
   | {
       kind: "turn-fold";
@@ -823,15 +820,20 @@ function expandedWorkGroupRow(
   };
 }
 
-function viewedImagesRows(
-  groupId: string,
-  createdAt: string,
-  groupedEntries: ReadonlyArray<WorkLogEntry>,
-): Array<Extract<MessagesTimelineRow, { kind: "viewed-images" }>> {
-  const images = workEntriesViewedImages(groupedEntries);
-  return images.length === 0
-    ? []
-    : [{ kind: "viewed-images", id: `${groupId}:viewed-images`, createdAt, images }];
+/** The images a tool group opened, shown on its header row whether it is open or not. */
+function viewedImagesOf(groupedEntries: ReadonlyArray<WorkLogEntry>) {
+  const viewedImages = workEntriesViewedImages(groupedEntries);
+  return viewedImages.length === 0 ? {} : { viewedImages };
+}
+
+function sameViewedImages(
+  a: ReadonlyArray<ViewedImage> = [],
+  b: ReadonlyArray<ViewedImage> = [],
+): boolean {
+  return (
+    a.length === b.length &&
+    a.every((image, index) => image.path === b[index]?.path && image.pending === b[index]?.pending)
+  );
 }
 
 export function resolveAssistantMessageCopyState({
@@ -2376,6 +2378,7 @@ export function deriveMessagesTimelineRows(
             expanded: input.expandedWorkGroupIds?.has(groupId) ?? false,
             active: latestToolKeepsActivityLive,
             ...(latestThoughtEntry ? { thought: latestThoughtEntry.entry } : {}),
+            ...viewedImagesOf(visibleActiveToolEntries.map((entry) => entry.entry)),
           };
         })()
       : null;
@@ -2500,13 +2503,6 @@ export function deriveMessagesTimelineRows(
         ),
       );
     }
-    nextRows.push(
-      ...viewedImagesRows(
-        activeWorkRow.groupId,
-        activeWorkRow.createdAt,
-        activeWorkRow.groupedEntries,
-      ),
-    );
   };
 
   for (let index = 0; index < timelineEntries.length; index += 1) {
@@ -2745,6 +2741,7 @@ export function deriveMessagesTimelineRows(
             groupId,
             expanded,
             active: true,
+            ...viewedImagesOf(visibleGroupedEntries),
           });
           hasActivityRow = true;
           if (expanded) {
@@ -2769,6 +2766,7 @@ export function deriveMessagesTimelineRows(
             groupedEntries: visibleGroupedEntries,
             isExpandedToolGroup: false,
             ...(displayLabel === undefined ? {} : { displayLabel }),
+            ...viewedImagesOf(visibleGroupedEntries),
           });
         } else {
           const groupId = workGroupId(timelineEntry.id);
@@ -2816,6 +2814,7 @@ export function deriveMessagesTimelineRows(
             hasFailure:
               latestToolEntry !== undefined &&
               workEntryDisplayIndicatesToolFailure(latestToolEntry),
+            ...viewedImagesOf(visibleGroupedEntries),
           });
           if (expanded) {
             nextRows.push(
@@ -2823,13 +2822,6 @@ export function deriveMessagesTimelineRows(
             );
           }
         }
-        nextRows.push(
-          ...viewedImagesRows(
-            workGroupId(timelineEntry.id),
-            timelineEntry.createdAt,
-            visibleGroupedEntries,
-          ),
-        );
       }
       index = cursor - 1;
       continue;
@@ -3079,11 +3071,11 @@ export function deriveMessagesTimelineRows(
         createdAt: input.activeTurnStartedAt ?? null,
         groupId,
         expanded,
+        ...viewedImagesOf(groupedEntries),
       });
       if (expanded) {
         nextRows.push(expandedWorkGroupRow(groupId, failedGroupAnchor.createdAt, groupedEntries));
       }
-      nextRows.push(...viewedImagesRows(groupId, failedGroupAnchor.createdAt, groupedEntries));
     } else {
       const waitingOn =
         unsettledRunId === null
@@ -3549,7 +3541,8 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.createdAt === bt.createdAt &&
         a.groupId === bt.groupId &&
         a.expanded === bt.expanded &&
-        a.label === bt.label
+        a.label === bt.label &&
+        sameViewedImages(a.viewedImages, bt.viewedImages)
       );
     }
     case "worktree-setup": {
@@ -3597,20 +3590,6 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
 
     case "proposed-plan":
       return a.proposedPlan === (b as typeof a).proposedPlan;
-
-    case "viewed-images": {
-      const bv = b as typeof a;
-      return (
-        a.createdAt === bv.createdAt &&
-        a.images.length === bv.images.length &&
-        a.images.every(
-          (image, index) =>
-            image.path === bv.images[index]?.path &&
-            image.pending === bv.images[index]?.pending &&
-            image.dimensions === bv.images[index]?.dimensions,
-        )
-      );
-    }
 
     case "html-render": {
       // Tool updates rebuild entries; preserve frames for unchanged pages.
@@ -3679,7 +3658,8 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.summaryKind === bw.summaryKind &&
         a.toolSurface === bw.toolSurface &&
         Equal.equals(a.toolIcon, bw.toolIcon) &&
-        a.hasFailure === bw.hasFailure
+        a.hasFailure === bw.hasFailure &&
+        sameViewedImages(a.viewedImages, bw.viewedImages)
       );
     }
 

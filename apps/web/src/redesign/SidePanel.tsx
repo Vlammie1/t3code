@@ -54,7 +54,6 @@ function Section(props: { title: string; count?: number; children: ReactNode }) 
 /** The third panel while no surface is open: this chat's images, files and facts. */
 export function SidePanel(props: {
   open?: boolean;
-  swapped?: boolean;
   threadRef: ScopedThreadRef;
   workspaceRoot: string | undefined;
   summaries: ReadonlyArray<TurnDiffSummary>;
@@ -64,6 +63,7 @@ export function SidePanel(props: {
   /** Shared with the opened tabs, so switching never changes the width. */
   widthStorageKey: string | undefined;
   tabs: ReactNode;
+  subagents: ReactNode;
   onChanges: () => void;
   onExpandImage: (preview: ExpandedImagePreview) => void;
 }) {
@@ -93,7 +93,6 @@ export function SidePanel(props: {
       ref={observeRow}
       className="side-panel"
       data-panel-open={open ? "true" : "false"}
-      data-panel-swapped={props.swapped ? "true" : undefined}
       inert={!open || undefined}
       style={
         {
@@ -126,6 +125,7 @@ export function SidePanel(props: {
                 <p>{gt`Images the agent opens and images you send show up here.`}</p>
               </Section>
             )}
+            {props.subagents}
             <Section title={gt`Changed files`} count={files.length}>
               {files.length === 0 ? <p>{gt`No files changed yet`}</p> : null}
               {files.slice(0, 12).map((file) => (

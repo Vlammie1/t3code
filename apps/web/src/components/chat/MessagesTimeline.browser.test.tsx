@@ -55,7 +55,7 @@ import {
   type PendingApproval,
   deriveTimelineEntriesFromVisibleTurnItems,
 } from "../../session-logic";
-import { ViewedImagesTimelineRow } from "./TimelineWorkEntryRow";
+import { ViewedImageThumbs } from "../../redesign/ViewedImageThumbs";
 import { thoughtPreviewMarkdown } from "./TimelineWorkEntryRow.logic";
 import { wordsHast } from "~/markdown/wordsHast";
 import { TimelineRowCtx } from "./timelineRowContext";
@@ -279,6 +279,16 @@ function renderTimeline(entries: ReadonlyArray<Entry>, props: Partial<TimelinePr
 
 async function click(element: HTMLElement) {
   await act(async () => element.click());
+}
+
+/** Without motion a toggle never scrolls, which leaves the list's own anchoring to assert on. */
+function reduceMotion(): Disposable {
+  const matchMedia = window.matchMedia.bind(window);
+  return vi
+    .spyOn(window, "matchMedia")
+    .mockImplementation((query) =>
+      matchMedia(query === "(prefers-reduced-motion: reduce)" ? "all" : query),
+    );
 }
 
 function openThreadsAtLastUserMessage(): Disposable {
@@ -884,7 +894,7 @@ describe("MessagesTimeline work rows", () => {
     await click(output);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     await click(toggle);
-    expect(screen.container.contains(output)).toBe(false);
+    await vi.waitFor(() => expect(screen.container.contains(output)).toBe(false));
   });
 
   it("shows the absolute path once in an expanded missing-file error", async () => {
@@ -1369,6 +1379,7 @@ describe("MessagesTimeline messages", () => {
   it.each(disclosureModes)("keeps the scroll position when toggling %s output", async (mode) => {
     const inline = mode === "inline" || mode === "at-end";
     setup();
+    using _motion = reduceMotion();
     environmentQuery.data =
       mode === "grouped-end"
         ? {
@@ -2234,28 +2245,28 @@ describe("MessagesTimeline attachments", () => {
           } as never
         }
       >
-        <ViewedImagesTimelineRow
-          row={{
-            kind: "viewed-images",
-            id: "viewed",
-            createdAt: CREATED_AT,
-            images: ["/repo/first.png", "/repo/second.png", "/repo/third.png"].map((path) => ({
-              path,
-              pending: false,
-            })),
-          }}
+        <ViewedImageThumbs
+          images={["first", "second", "third", "fourth", "fifth"].map((name) => ({
+            path: `/repo/${name}.png`,
+            pending: false,
+          }))}
         />
       </TimelineRowCtx>,
     );
-    await screen.getByRole("button", { name: "Preview second.png" }).click();
+    await click(
+      screen.getByRole("button", { name: "Preview second.png" }).element() as HTMLElement,
+    );
     expect(onImageExpand).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         index: 1,
-        images: ["first.png", "second.png", "third.png"].map((name) =>
+        images: ["first.png", "second.png", "third.png", "fourth.png", "fifth.png"].map((name) =>
           expect.objectContaining({ name }),
         ),
       }),
     );
+    const buttons = [...screen.container.querySelectorAll("button")];
+    expect(buttons).toHaveLength(3);
+    expect(buttons[2]!.textContent).toBe("+3");
   });
 
   it("opens a file reference whose attachment also previews as an image", async () => {

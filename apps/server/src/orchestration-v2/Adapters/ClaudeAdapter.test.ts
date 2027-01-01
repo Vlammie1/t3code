@@ -13902,6 +13902,35 @@ describe("ClaudeAdapter subagents, workflows & native goals", () => {
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("shows the report a subagent hands back, not the pointer to it", () =>
+    Effect.gen(function* () {
+      const TASK_ID = "a3e2f92854e76f515";
+      const TOOL_USE_ID = "toolu-handback-subagent";
+      const REPORT = "| Toets | Eind |\n|---|---|\n| ec-A | 7,7 |";
+      const h = yield* makeClaudeHarness();
+
+      yield* h.startTurn("Run a reviewer.");
+      yield* h.claude.emitAll([
+        subagentStarted({ taskId: TASK_ID, toolUseId: TOOL_USE_ID }),
+        F.assistantToolUse(
+          { id: "toolu-handback", name: "SubagentHandback", input: { message: REPORT } },
+          { parentToolUseId: TOOL_USE_ID },
+        ),
+        F.taskNotification({
+          taskId: TASK_ID,
+          toolUseId: TOOL_USE_ID,
+          summary: `This agent's report was delivered to you as a message from "${TASK_ID}" (its SubagentHandback call). Read it there; it is not repeated here.`,
+        }),
+        F.result({ result: "The reviewer finished." }),
+      ]);
+      yield* h.awaitTerminal(1);
+
+      const routing = subagentRouting(h.harness.events(), []);
+      assert.deepEqual(routing.assistantTexts(routing.childThreadId), [REPORT]);
+      assert.equal(h.harness.eventsOf("subagent.updated").at(-1)?.subagent.result, REPORT);
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   it.effect.each([false, true] as const)(
     "stops one native subagent while its sibling keeps running (ownerSettled=%s)",
     (ownerSettled) =>

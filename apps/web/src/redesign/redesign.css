@@ -79,6 +79,10 @@
   letter-spacing: -0.01em;
   color: var(--foreground);
 }
+/* Without a project in the line, the picker sits under the title; keep it clear of the fox. */
+.hero-lines + p {
+  margin-bottom: 4.25rem;
+}
 .hero-project {
   display: inline-flex;
   align-items: baseline;
@@ -307,14 +311,16 @@
   [data-workspace-page-header] {
     transition: padding-left 240ms cubic-bezier(0.32, 0.72, 0, 1);
   }
-  .side-panel,
-  [data-preview-panel-mode="inline"] {
+  :root:not([data-panel-toggled]) :is(.side-panel, [data-preview-panel-mode="inline"]) {
+    transition: none !important;
+  }
+  [data-panel-toggled] :is(.side-panel, [data-preview-panel-mode="inline"]) {
     transition-property: width, margin-inline-start, opacity, border-color;
     transition-duration: 240ms;
     transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
   }
-  .side-panel[data-panel-open="true"]:not([data-panel-swapped="true"]),
-  [data-preview-panel-mode="inline"][data-panel-open="true"]:not([data-panel-swapped="true"]) {
+  [data-panel-toggled]
+    :is(.side-panel, [data-preview-panel-mode="inline"])[data-panel-open="true"] {
     @starting-style {
       width: 0px !important;
       margin-inline-start: 0 !important;
@@ -540,6 +546,7 @@
 
 /* Session and weekly use, on one quiet line. */
 .usage-strip {
+  container-type: inline-size;
   display: flex;
   gap: 22px;
   width: 100%;
@@ -549,10 +556,14 @@
   color: var(--muted-foreground);
   cursor: pointer;
 }
+/* The fox sits at the end of the strip above the composer. */
 @media (min-width: 520px) {
-  .usage-strip {
+  .usage-strip[data-placement="above"] {
     padding-inline-end: 112px;
   }
+}
+.usage-strip[data-placement="below"] {
+  padding-block: 16px 0;
 }
 /* The chat scrolls underneath, so the whole composer dock sits on a solid surface. */
 [data-chat-composer-stack]:not(:has(.hero-lines)) {
@@ -583,6 +594,14 @@
   font-weight: 600;
   color: var(--foreground);
 }
+.usage-meter em {
+  font-style: normal;
+}
+@container (max-width: 470px) {
+  .usage-meter em {
+    display: none;
+  }
+}
 .usage-bar {
   position: relative;
   flex: 1 1 0%;
@@ -598,11 +617,20 @@
   background: var(--primary);
   transition: width 500ms ease-out;
 }
-.usage-meter + .usage-meter .usage-bar i {
+.usage-meter[data-kind="weekly"] .usage-bar i {
   background: var(--redesign-brass);
+}
+.usage-meter[data-kind="cache"] .usage-bar {
+  background: color-mix(in srgb, var(--info) 20%, transparent);
+}
+.usage-meter[data-kind="cache"] .usage-bar i {
+  background: var(--info);
 }
 .usage-meter[data-level] .usage-bar i {
   background: var(--error);
+}
+.usage-meter[data-level="low"] .usage-bar i {
+  background: var(--warning);
 }
 .usage-bar u {
   position: absolute;
@@ -613,16 +641,6 @@
   opacity: 0.6;
 }
 
-.sidebar-projects-restore {
-  height: 28px;
-  padding: 0 10px;
-  font-size: 0.75rem;
-  color: var(--sidebar-muted-foreground);
-  cursor: pointer;
-}
-.sidebar-projects-restore:hover {
-  color: var(--sidebar-foreground);
-}
 [data-slot="button"][class*="bg-primary"] {
   border-color: transparent !important;
 }
@@ -644,10 +662,6 @@
   animation: hero-word-in 260ms cubic-bezier(0.22, 0.8, 0.2, 1);
 }
 
-.sidebar-projects-restore {
-  display: flex;
-  align-items: center;
-}
 .status-group {
   display: flex;
   align-items: center;
@@ -799,7 +813,9 @@
   height: var(--workspace-topbar-height);
   min-width: 0;
   overflow: hidden;
-  padding: 0 44px 0 10px;
+  /* Margin, not padding: a drag region under the panel's toggle swallows its clicks. */
+  margin-inline-end: 48px;
+  padding: 0 0 0 10px;
   font-size: 0.8125rem;
   line-height: 1;
   -webkit-app-region: drag;
@@ -822,7 +838,7 @@
     color 160ms;
 }
 .wco .side-panel .side-tabs {
-  padding-inline-end: calc(var(--workspace-native-controls-inset, 0.75rem) + 44px);
+  margin-inline-end: calc(var(--workspace-native-controls-inset, 0.75rem) + 48px);
 }
 .side-tabs svg {
   width: 14px;
@@ -1115,28 +1131,59 @@
   background: #efe5dc;
 }
 
-/* Moving between chats: the composer glides, the old chat leaves up, the new one rises in. */
+/* Moving between chats. The chat column is one layer, so text never lands on top of the composer,
+   the limits or a notice; the old column is gone before the new one comes in. */
 @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
-  main:not([inert]) [data-slot="composer-host"] {
-    view-transition-name: composer;
-  }
-  main:not([inert]) .messages-timeline-scroll {
+  /* Only while moving: a named element is its own layer, which would trap the panel's switch. */
+  :root:active-view-transition-type(chat)
+    main:not([inert])
+    [data-chat-column]:not([data-side-chat-pane] *) {
     view-transition-name: chat;
   }
-  main:not([inert]) .hero-lines {
-    view-transition-name: question;
+  :root:active-view-transition-type(chat)
+    main:not([inert])
+    [data-slot="composer-shell"]:not([data-side-chat-pane] *) {
+    view-transition-name: composer;
   }
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation: none;
+  :root:active-view-transition-type(chat)
+    main:not([inert])
+    :is(.side-panel, [data-preview-panel-mode="inline"])[data-panel-open="true"] {
+    view-transition-name: side;
+  }
+  :root:active-view-transition-type(chat)
+    main:not([inert])
+    .fixed[data-workspace-titlebar-controls] {
+    view-transition-name: panel-switch;
+  }
+  ::view-transition-group(panel-switch) {
+    z-index: 3;
   }
   ::view-transition-old(root) {
     display: none;
   }
+  ::view-transition-group(*) {
+    animation-duration: 340ms;
+    animation-timing-function: cubic-bezier(0.3, 0.9, 0.3, 1);
+  }
+  ::view-transition-group(chat) {
+    overflow: clip;
+    border-radius: var(--redesign-radius);
+    background: var(--background);
+  }
+  ::view-transition-old(chat),
+  ::view-transition-new(chat) {
+    width: 100%;
+    height: 100%;
+    object-fit: none;
+    object-position: top;
+  }
   ::view-transition-group(composer) {
     z-index: 2;
-    animation-duration: 420ms;
-    animation-timing-function: cubic-bezier(0.3, 1.1, 0.36, 1);
+  }
+  ::view-transition-group(side) {
+    z-index: 1;
+    border-radius: var(--redesign-radius);
+    background: var(--background);
   }
   ::view-transition-old(composer),
   ::view-transition-new(composer) {
@@ -1145,25 +1192,36 @@
     object-fit: cover;
     object-position: top;
   }
-  ::view-transition-old(chat),
-  ::view-transition-old(question) {
-    animation: chat-leave 180ms cubic-bezier(0.5, 0, 0.9, 0.4) both;
+  ::view-transition-old(*) {
+    animation: chat-leave 110ms ease-in both;
   }
-  ::view-transition-new(chat),
-  ::view-transition-new(question) {
-    animation: chat-arrive 380ms 60ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  ::view-transition-new(*) {
+    animation: chat-arrive 240ms 90ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  }
+  ::view-transition-new(root) {
+    animation: none;
+  }
+  ::view-transition-new(composer) {
+    animation: chat-arrive 160ms both;
+  }
+  ::view-transition-new(side):only-child {
+    animation: panel-arrive 300ms 60ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
   }
 }
 @keyframes chat-leave {
   to {
-    transform: translateY(-34px);
     opacity: 0;
   }
 }
 @keyframes chat-arrive {
   from {
-    transform: translateY(46px);
     opacity: 0;
+  }
+}
+@keyframes panel-arrive {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
   }
 }
 
@@ -1173,16 +1231,16 @@
   flex: none;
   align-items: center;
   height: var(--workspace-topbar-height);
-  padding-inline-end: 44px;
+  margin-inline-end: 48px;
   -webkit-app-region: drag;
 }
 .wco [data-side-header] {
-  padding-inline-end: calc(var(--workspace-native-controls-inset, 0.75rem) + 44px);
+  margin-inline-end: calc(var(--workspace-native-controls-inset, 0.75rem) + 48px);
 }
 [data-side-header] .side-tabs {
   flex: 1;
   min-width: 0;
-  padding-inline-end: 4px;
+  margin-inline-end: 0;
 }
 [data-side-header] .side-tabs button {
   white-space: nowrap;
@@ -1291,4 +1349,146 @@
 [aria-label="Restore panel size"],
 [data-provider-initials-badge] {
   display: none !important;
+}
+
+/* The images a tool group opened: small squares at the end of its row. */
+.viewed-thumbs {
+  display: flex;
+  flex: none;
+  gap: 5px;
+  /* As tall as the row itself, so a group with images keeps the same rhythm. */
+  margin-block: 0 -4px;
+}
+.viewed-thumbs button {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--border);
+  cursor: zoom-in;
+}
+.viewed-thumbs img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 260ms cubic-bezier(0.22, 0.8, 0.2, 1);
+}
+.viewed-thumbs button:hover img {
+  transform: scale(1.12);
+}
+.viewed-thumbs button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.viewed-thumbs span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(17 10 7 / 68%);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: #efe5dc;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Room between a toggle and what it opens. */
+[data-work-entry-id] [data-disclosure] > div {
+  padding-block: 6px 6px;
+}
+
+/* One fill per list: the row that Enter or a click takes. The pointer moves that same fill. */
+[data-slot="combobox-item"]:not([data-highlighted]):hover {
+  background: transparent;
+}
+
+/* What the agent is thinking right now: the newest lines stay, older ones leave at the top. */
+[data-thought-tail] {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  max-height: calc(3 * 1.625em);
+  overflow: hidden;
+  text-align: start;
+}
+[data-thought-tail][data-long] {
+  mask-image: linear-gradient(to bottom, transparent, #000 1.5em);
+}
+
+/* A subagent is its own card, apart from the tool rows around it. */
+[data-timeline-row-kind="event"]:has([data-v2-item-type="subagent"]) {
+  padding-block: 4px 14px;
+}
+[data-timeline-row-kind="event"] [data-v2-item-type="subagent"] {
+  padding: 9px 14px 9px 10px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  transition: background 180ms;
+}
+[data-timeline-row-kind="event"] button[data-v2-item-type="subagent"]:hover {
+  background: color-mix(in srgb, var(--foreground) 9%, transparent);
+}
+[data-subagent-row] {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+[data-subagent-row] > * {
+  max-width: 100%;
+}
+[data-subagent-row] > :nth-child(2) {
+  font-size: 0.8125rem;
+}
+
+/* Writing to a subagent, under its status line. */
+.subagent-reply {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 2px 10px 10px 18px;
+}
+.subagent-reply textarea {
+  flex: 1;
+  field-sizing: content;
+  min-width: 0;
+  max-height: 9rem;
+  padding: 6px 0;
+  resize: none;
+  outline: none;
+  background: transparent;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.subagent-reply textarea::placeholder {
+  color: var(--muted-foreground);
+}
+.subagent-reply button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  cursor: pointer;
+}
+.subagent-reply button svg {
+  width: 16px;
+  height: 16px;
+}
+.side-section small {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.side-section svg[data-state="done"] {
+  color: var(--success);
+}
+.side-section svg[data-state="failed"] {
+  color: var(--error-foreground);
+}
+.viewed-thumbs button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(255 232 214 / 20%);
+  pointer-events: none;
 }

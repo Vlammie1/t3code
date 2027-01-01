@@ -6718,6 +6718,7 @@ interface ActiveClaudeSubagent {
   resultNativeItemId: string;
   resultItemOrdinal: number | null;
   lastAssistantText: string | null;
+  handback: string | undefined;
   lastAssistantMessageId: string | null;
   receivedStreamedStep: boolean;
   progressStepCount: number;
@@ -7167,6 +7168,21 @@ const CLAUDE_BOOKKEEPING_TOOL_NAMES = new Set([
   `mcp__t3-code__${SEND_TO_USER_TOOL_NAME}`,
 ]);
 // A forked skill's or stopped agent's notification summary only repeats its title.
+const CLAUDE_HANDBACK_TOOL = "SubagentHandback";
+
+/** The report a subagent hands back; Claude Code then settles it with only a pointer to that call. */
+function claudeSubagentHandback(content: unknown): string | undefined {
+  if (!Array.isArray(content)) return undefined;
+  for (const block of content) {
+    if (field(block, "type") !== "tool_use" || field(block, "name") !== CLAUDE_HANDBACK_TOOL) {
+      continue;
+    }
+    const report = text(field(field(block, "input"), "message"))?.trim();
+    if (report) return report;
+  }
+  return undefined;
+}
+
 function claudeNotificationResult(
   summary: string | undefined,
   title: string | null | undefined,
@@ -10002,6 +10018,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             resultNativeItemId: `task:${resume.taskId}:result`,
             resultItemOrdinal: null,
             lastAssistantText: null,
+            handback: undefined,
             lastAssistantMessageId: null,
             receivedStreamedStep: false,
             progressStepCount: 0,
@@ -10670,6 +10687,9 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               existingSubagent.task.runId !== input.onlyIfRunningInRun)
           )
             return;
+          const result = input.result?.includes(`(its ${CLAUDE_HANDBACK_TOOL} call)`)
+            ? (existingSubagent?.handback ?? input.result)
+            : input.result;
           // Only task_started may reopen a terminal task id on resume; late task_progress must not.
           const isReopen =
             input.reopen === true &&
@@ -10806,7 +10826,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               : {}),
             ...(input.progress === undefined ? {} : { progress: input.progress }),
             ...(workflowWithThreads === undefined ? {} : { workflow: workflowWithThreads }),
-            ...(input.result === undefined ? {} : { result: input.result }),
+            ...(result === undefined ? {} : { result }),
             ...(isReopen ? { startedAt: now } : {}),
             completedAt: input.status === "running" ? null : (priorTask?.completedAt ?? now),
             updatedAt: now,
@@ -10845,6 +10865,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             resultItemOrdinal: isReopen ? null : (existingSubagent?.resultItemOrdinal ?? null),
             lastAssistantText:
               input.reopen === true ? null : (existingSubagent?.lastAssistantText ?? null),
+            handback: input.reopen === true ? undefined : existingSubagent?.handback,
             lastAssistantMessageId:
               input.reopen === true ? null : (existingSubagent?.lastAssistantMessageId ?? null),
             receivedStreamedStep:
@@ -11070,12 +11091,12 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
 
           const resultAlreadyShown =
             input.status === "completed" &&
-            input.result !== undefined &&
+            result !== undefined &&
             normalizeClaudeResultText(subagent.lastAssistantText ?? "") ===
-              normalizeClaudeResultText(input.result);
+              normalizeClaudeResultText(result);
           if (
-            input.result !== undefined &&
-            input.result.trim().length > 0 &&
+            result !== undefined &&
+            result.trim().length > 0 &&
             input.status !== "running" &&
             !resultAlreadyShown
           ) {
@@ -11086,7 +11107,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               threadId: childThreadId,
               rootNodeId: childRootNodeId,
               role: "assistant",
-              text: input.result,
+              text: result,
               ordinal: resultItemOrdinal,
               now,
             });
@@ -11913,6 +11934,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                       const messageId =
                         typeof line.message.id === "string" ? line.message.id : null;
                       const reply = textFromClaudeContent(line.message.content);
+                      subagent.handback =
+                        claudeSubagentHandback(line.message.content) ?? subagent.handback;
                       subagent.lastAssistantText =
                         messageId !== null && messageId === subagent.lastAssistantMessageId
                           ? `${subagent.lastAssistantText ?? ""}\n${reply}`
@@ -15913,6 +15936,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             if (subagent !== undefined) {
               const now = yield* DateTime.now;
               subagent.receivedStreamedStep = true;
+              subagent.handback =
+                claudeSubagentHandback(message.message.content) ?? subagent.handback;
               yield* completeSubagentProgressStep(subagent, now);
               const target = subagentProjectionTarget(subagent);
               yield* emitSubagentContextUsage(target, message);
