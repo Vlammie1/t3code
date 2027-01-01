@@ -418,10 +418,12 @@ function getAutoUpdateDisabledReason(args: {
   manualInstall: boolean;
   disabledByEnv: boolean;
   hasUpdateFeedConfig: boolean;
+  hasSourceUpdateScript: boolean;
 }): string | null {
   if (args.policy.mode === "off") {
     return args.policy.message ?? "Updates are turned off on this machine.";
   }
+  if (args.hasSourceUpdateScript && !args.disabledByEnv) return null;
   if (!args.hasUpdateFeedConfig) {
     return "Automatic updates are not available because no update feed is configured.";
   }
@@ -578,6 +580,7 @@ export const make = Effect.gen(function* () {
         disabledByEnv: config.disableAutoUpdate,
         hasUpdateFeedConfig:
           Option.isSome(appUpdateYmlConfig) || mockUpdates || policy.feedUrl !== undefined,
+        hasSourceUpdateScript: Option.isSome(environment.sourceUpdateScript),
       }),
     );
   });
@@ -1186,7 +1189,10 @@ export const make = Effect.gen(function* () {
                 reduceDesktopUpdateStateOnDownloadComplete(state, state.downloadedVersion),
               );
             }
-            yield* writeInstallRecord(state.downloadedVersion);
+            // Source checkouts update by commit, so appVersion cannot tell whether one applied.
+            if (Option.isNone(environment.sourceUpdateScript)) {
+              yield* writeInstallRecord(state.downloadedVersion);
+            }
           }
           // Stop pooled backends and SSH tunnels before quitAndInstall can outrun their scope finalizers.
           const instances = yield* pool.list;

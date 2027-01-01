@@ -73,6 +73,7 @@ export function StatusGroupHeader(props: {
         <Icon aria-hidden />
         {label}
         <ChevronRightIcon aria-hidden />
+        <i aria-hidden />
         <span>{props.count}</span>
       </button>
     </li>

@@ -311,7 +311,8 @@ const make = (
       yield* Ref.set(state.quitting, true);
       const shutdown = requestDesktopShutdownAndWait();
       yield* channelSwitch ? shutdown.pipe(Effect.timeout(SHUTDOWN_STALL_THRESHOLD)) : shutdown;
-      if (environment.isDevelopment && !channelSwitch) {
+      // The dev runner restarts Electron on this code; a built client has no runner.
+      if (!environment.usesBuiltClient && !channelSwitch) {
         yield* electronApp.exit(75);
         return;
       }

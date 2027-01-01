@@ -149,8 +149,20 @@
   transform-origin: center;
   animation: mascot-blink 4.6s steps(1) infinite;
 }
+.mascot[data-variant="chat"] {
+  right: 22px;
+  transition: none;
+}
+@media (max-width: 519px) {
+  .mascot[data-variant="chat"] {
+    display: none;
+  }
+}
 .mascot[data-mood="typing"] .mascot-window svg {
   transform: translateY(13px);
+}
+.mascot[data-mood="working"] .mascot-window svg {
+  animation: mascot-work 1.6s steps(2) infinite;
 }
 .mascot[data-mood="asleep"] .mascot-window svg {
   transform: translateY(10px);
@@ -188,6 +200,11 @@
 @keyframes mascot-walk {
   50% {
     transform: translateY(-4px) rotate(-2deg);
+  }
+}
+@keyframes mascot-work {
+  50% {
+    transform: translateY(-2px);
   }
 }
 @keyframes mascot-heart {
@@ -457,14 +474,26 @@
   color: var(--muted-foreground);
   cursor: pointer;
 }
-/* The chat scrolls underneath, so the line and the gap to the box are solid. */
-.usage-strip::before {
+@media (min-width: 520px) {
+  .usage-strip {
+    padding-inline-end: 112px;
+  }
+}
+/* The chat scrolls underneath, so the whole composer dock sits on a solid surface. */
+[data-chat-composer-stack]:not(:has(.hero-lines)) {
+  position: relative;
+}
+[data-chat-composer-stack]:not(:has(.hero-lines))::before {
   content: "";
   position: absolute;
-  inset: 0 -8px -22px;
+  inset: -6px -16px -32px;
   z-index: -1;
   background: var(--background);
-  box-shadow: 0 0 9px 5px var(--background);
+  box-shadow: 0 -10px 14px 4px var(--background);
+  pointer-events: none;
+}
+.usage-strip::before {
+  display: none;
 }
 .usage-meter {
   display: flex;
@@ -524,9 +553,15 @@
 }
 /* The window controls sit inside the panels, level with their titles. */
 @media (min-width: 768px) {
-  :root {
+  :root,
+  .wco {
     --workspace-controls-top: var(--redesign-gap);
     --workspace-controls-left: calc(env(safe-area-inset-left) + 1.25rem);
+  }
+  .wco {
+    --workspace-controls-right: calc(
+      100vw - env(titlebar-area-width, 100vw) - env(titlebar-area-x, 0px) + 0.75rem
+    );
   }
 }
 
@@ -566,7 +601,12 @@
 }
 .status-group ~ .status-group {
   margin-top: 8px;
-  border-top: 1px solid var(--sidebar-border);
+}
+.status-group i {
+  flex: 1;
+  height: 1px;
+  margin-inline: 2px;
+  background: var(--sidebar-border);
 }
 .status-group svg {
   width: 15px;
@@ -580,7 +620,6 @@
   color: var(--success);
 }
 .status-group span {
-  margin-left: auto;
   font-weight: 400;
   color: var(--sidebar-muted-foreground);
   font-variant-numeric: tabular-nums;
@@ -619,11 +658,14 @@
     background: var(--background);
     overflow: clip;
   }
-  /* The overview replaces the floating details card and its switches. */
-  :has(> .side-panel) [aria-label="Toggle thread details panel"],
-  :has(> .side-panel) [aria-label="Toggle terminal drawer"],
-  :has(> .side-panel) [data-thread-details-card] {
-    display: none;
+  /* The overview replaces the floating details card and its switches, even when folded away. */
+  [aria-label="Toggle thread details panel"],
+  [aria-label="Toggle terminal drawer"],
+  [data-thread-details-card],
+  div:has(> * [data-thread-details-block-id]):not(:has(.hero-lines)):not(
+      :has([data-chat-composer-stack])
+    ) {
+    display: none !important;
   }
 }
 .side-resize {
@@ -662,6 +704,7 @@
   gap: 2px;
   height: var(--workspace-topbar-height);
   padding: 0 44px 0 10px;
+  -webkit-app-region: drag;
 }
 .side-tabs button {
   display: flex;
@@ -672,9 +715,13 @@
   border-radius: 9px;
   color: var(--muted-foreground);
   cursor: pointer;
+  -webkit-app-region: no-drag;
   transition:
     background 160ms,
     color 160ms;
+}
+.wco .side-panel > .side-tabs {
+  padding-inline-end: calc(var(--workspace-native-controls-inset, 0.75rem) + 44px);
 }
 .side-tabs svg {
   width: 16px;
@@ -860,7 +907,7 @@
 }
 .context-notice {
   width: 100%;
-  margin-bottom: 6px;
+  margin-bottom: 22px;
   padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: 16px;
@@ -1014,6 +1061,10 @@
   align-items: center;
   height: var(--workspace-topbar-height);
   padding-inline-end: 12px;
+  -webkit-app-region: drag;
+}
+.wco [data-side-header] {
+  padding-inline-end: calc(var(--workspace-native-controls-inset, 0.75rem) + 74px);
 }
 [data-side-header] .side-tabs {
   flex: 1;
@@ -1028,6 +1079,21 @@
 }
 [data-preview-panel-mode="inline"] {
   transition-property: none !important;
+}
+
+/* Command blocks inside tool calls: warm dark terminal card with crisp syntax contrast. */
+[data-v2-item-inspector="command_execution"] > div {
+  border-radius: 12px;
+  border-color: var(--border);
+  background: var(--code-background);
+}
+[data-v2-item-inspector="command_execution"] > div > div:first-child {
+  background: rgb(255 232 214 / 3.5%);
+  padding: 9px 13px;
+}
+[data-v2-item-inspector="command_execution"] > div > [role="region"] {
+  padding: 9px 13px;
+  color: var(--muted-foreground);
 }
 
 /* A changed file: its first lines, and the way into Files. */
@@ -1099,6 +1165,13 @@
 }
 [data-file-browser-panel] [role="treeitem"] {
   border-radius: 9px;
+  transition: background 140ms;
+}
+[data-file-browser-panel] [role="treeitem"]:hover {
+  background: var(--sidebar-row-hover);
+}
+[data-file-browser-panel] [role="treeitem"][aria-selected="true"] {
+  background: var(--accent);
 }
 
 /* One switch for the right side; terminal and details live inside it. */

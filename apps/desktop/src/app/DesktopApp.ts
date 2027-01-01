@@ -219,9 +219,9 @@ const startLocalBackend = Effect.gen(function* () {
   yield* electronProtocol.registerDesktopProtocol({
     custom: frontend.current,
     scheme: ElectronProtocol.getDesktopScheme(environment.isDevelopment),
-    ...(environment.isDevelopment
-      ? { targetOrigin: Option.getOrThrow(environment.devServerUrl) }
-      : { assetDirectory: environment.clientAssetsDir }),
+    ...(environment.usesBuiltClient
+      ? { assetDirectory: environment.clientAssetsDir }
+      : { targetOrigin: Option.getOrThrow(environment.devServerUrl) }),
     clerkFrontendApiHostname: DesktopClerk.desktopClerkFrontendApiHostname,
   });
   yield* installDesktopIpcHandlers();
@@ -306,7 +306,10 @@ const startLocalBackend = Effect.gen(function* () {
   if (yield* Ref.get(state.quitting)) {
     return false;
   }
-  if (settings.wslOnly === true && settings.wslBackendEnabled === true) {
+  if (
+    (settings.wslOnly === true && settings.wslBackendEnabled === true) ||
+    (environment.isDevelopment && environment.usesBuiltClient)
+  ) {
     yield* desktopWindow.showConnectingSplash;
   }
   yield* primaryBackend.start;

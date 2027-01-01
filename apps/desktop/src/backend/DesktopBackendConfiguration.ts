@@ -571,7 +571,7 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
       executablePath: process.execPath,
       // Packaged builds have a separate cache; --require prevents cache settings leaking to provider subprocesses.
       args: [
-        ...(environment.isPackaged ? ["--require", environment.compileCachePath] : []),
+        ...(environment.usesBuiltClient ? ["--require", environment.compileCachePath] : []),
         environment.backendEntryPath,
         "--bootstrap-fd",
         "3",
@@ -580,6 +580,14 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
       cwd: environment.backendCwd,
       env: {
         ...backendChildEnvPatch(),
+        // Without a dev URL the server serves its own built client; agents must not inherit either.
+        ...(environment.usesBuiltClient
+          ? {
+              VITE_DEV_SERVER_URL: undefined,
+              T3CODE_DESKTOP_BUILT_CLIENT: undefined,
+              T3CODE_DESKTOP_SOURCE_UPDATE_SCRIPT: undefined,
+            }
+          : {}),
         __COMPAT_LAYER: withoutWindowsDetectorLayers(hostEnv.__COMPAT_LAYER),
         ELECTRON_RUN_AS_NODE: "1",
         T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1",

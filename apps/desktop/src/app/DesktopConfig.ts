@@ -43,6 +43,9 @@ export const DesktopConfig = Config.all({
   xdgDataHome: xdgBaseDirectory("XDG_DATA_HOME"),
   t3Home: trimmedString("T3CODE_HOME"),
   devServerUrl: Config.URL("VITE_DEV_SERVER_URL").pipe(Config.option),
+  builtClient: optionalBoolean("T3CODE_DESKTOP_BUILT_CLIENT"),
+  sourceUpdateScript: trimmedString("T3CODE_DESKTOP_SOURCE_UPDATE_SCRIPT"),
+  devTools: Config.Boolean("T3CODE_DESKTOP_DEVTOOLS").pipe(Config.option),
   /** Development only: its own profile, so side-by-side dev windows don't share one or its lock. */
   userDataDirectoryOverride: trimmedString("T3CODE_DESKTOP_USER_DATA_DIR"),
   appUserModelIdOverride: trimmedString("T3CODE_DESKTOP_APP_USER_MODEL_ID"),

@@ -155,6 +155,15 @@ function downloadElectronRuntime(electronDir, version) {
     ]);
     if (hostPlatform === "darwin") {
       runChecked("ditto", ["-x", "-k", zipPath, NodePath.join(electronDir, "dist")]);
+    } else if (hostPlatform === "win32") {
+      const distDir = NodePath.join(electronDir, "dist");
+      NodeFS.mkdirSync(distDir, { recursive: true });
+      runChecked(NodePath.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe"), [
+        "-xf",
+        zipPath,
+        "-C",
+        distDir,
+      ]);
     } else {
       runChecked("python3", [
         "-c",
