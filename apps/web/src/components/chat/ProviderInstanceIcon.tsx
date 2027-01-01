@@ -142,6 +142,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   const initialsTab =
     !isCustomEndpoint && props.showBadge && badgeContent === "initials" ? (
       <span
+        data-provider-initials-badge
         className={cn(
           "pointer-events-none z-30 flex shrink-0 items-center justify-center font-bold leading-none tracking-wide whitespace-nowrap",
           inline ? "relative self-end" : "absolute",

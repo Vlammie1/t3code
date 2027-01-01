@@ -41,19 +41,30 @@ interface Session {
   stop: number;
 }
 
-function openSocket(grant: LiveSpeechGrant, sampleRate: number): Promise<WebSocket> {
+function connectSocket(url: string, protocol: [string, string]): Promise<WebSocket> {
   return new Promise((resolve, reject) => {
     // Browsers cannot set headers on a socket, so the token travels as its subprotocol.
-    const socket = new WebSocket(
-      `${grant.url}&encoding=linear16&channels=1&sample_rate=${sampleRate}`,
-      ["bearer", grant.token],
-    );
+    const socket = new WebSocket(url, protocol);
     socket.binaryType = "arraybuffer";
     socket.addEventListener("open", () => resolve(socket), { once: true });
     socket.addEventListener("error", () => reject(new Error("Deepgram refused the connection.")), {
       once: true,
     });
   });
+}
+
+async function openSocket(grant: LiveSpeechGrant, sampleRate: number): Promise<WebSocket> {
+  const isJwt = grant.token.split(".").length === 3;
+  const protocol: [string, string] = [isJwt ? "bearer" : "token", grant.token];
+  const suffix = `&encoding=linear16&channels=1&sample_rate=${sampleRate}`;
+  try {
+    return await connectSocket(`${grant.url}${suffix}`, protocol);
+  } catch (error) {
+    // Accounts without EU host access fall back to Deepgram's global streaming endpoint.
+    if (!grant.url.includes("api.eu.deepgram.com")) throw error;
+    const globalUrl = grant.url.replace("api.eu.deepgram.com", "api.deepgram.com");
+    return await connectSocket(`${globalUrl}${suffix}`, protocol);
+  }
 }
 
 function readResult(data: unknown): { text: string; final: boolean } | null {

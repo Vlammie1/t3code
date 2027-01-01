@@ -14,6 +14,11 @@ const GRANT_URLS = [
 ];
 const GrantResponse = Schema.Struct({ access_token: Schema.String });
 
+type GrantOutcome =
+  | { readonly kind: "jwt"; readonly token: string }
+  | { readonly kind: "forbidden" }
+  | { readonly kind: "failed" };
+
 /** Audio goes from the client straight to Deepgram's EU host and is not used for training. */
 const listenUrl = (language: string) =>
   `wss://api.eu.deepgram.com/v1/listen?${new URLSearchParams({
@@ -26,7 +31,7 @@ const listenUrl = (language: string) =>
     mip_opt_out: "true",
   }).toString()}`;
 
-/** A token of 30 seconds, enough to open the socket; the API key never leaves the server. */
+/** A token of 30 seconds, enough to open the socket; keys without grant scope connect directly. */
 export const grantLiveSpeech = Effect.fn("LiveSpeech.grant")(function* (language: string) {
   const settings = yield* ServerSettings.ServerSettingsService;
   const key = yield* settings.getSettings.pipe(
@@ -37,24 +42,37 @@ export const grantLiveSpeech = Effect.fn("LiveSpeech.grant")(function* (language
     return yield* new LiveSpeechError({ reason: "not-configured" });
   }
   const http = yield* HttpClient.HttpClient;
-  const request = (url: string) =>
-    http
-      .execute(
+  const requestGrant = Effect.fn("LiveSpeech.requestGrant")(
+    function* (url: string) {
+      const response = yield* http.execute(
         HttpClientRequest.post(url).pipe(
           HttpClientRequest.setHeader("Authorization", `Token ${key}`),
           HttpClientRequest.bodyJsonUnsafe({ ttl_seconds: 30 }),
         ),
-      )
-      .pipe(
-        Effect.flatMap(HttpClientResponse.filterStatusOk),
-        Effect.flatMap(HttpClientResponse.schemaBodyJson(GrantResponse)),
       );
-  const grant = yield* request(GRANT_URLS[0]!).pipe(
-    Effect.catch(() => request(GRANT_URLS[1]!)),
-    Effect.mapError((cause) => new LiveSpeechError({ reason: "rejected", cause })),
+      if (response.status >= 200 && response.status < 300) {
+        const data = yield* HttpClientResponse.schemaBodyJson(GrantResponse)(response);
+        return { kind: "jwt", token: data.access_token } satisfies GrantOutcome;
+      }
+      // 403 means the key is valid for streaming, just lacks Member/Admin auth:grant scope.
+      if (response.status === 403) {
+        return { kind: "forbidden" } satisfies GrantOutcome;
+      }
+      return { kind: "failed" } satisfies GrantOutcome;
+    },
+    Effect.orElseSucceed((): GrantOutcome => ({ kind: "failed" })),
   );
-  return {
-    token: grant.access_token,
-    url: listenUrl(language),
-  } satisfies LiveSpeechGrant;
+
+  const eu = yield* requestGrant(GRANT_URLS[0]!);
+  if (eu.kind === "jwt") {
+    return { token: eu.token, url: listenUrl(language) } satisfies LiveSpeechGrant;
+  }
+  const global = yield* requestGrant(GRANT_URLS[1]!);
+  if (global.kind === "jwt") {
+    return { token: global.token, url: listenUrl(language) } satisfies LiveSpeechGrant;
+  }
+  if (eu.kind === "forbidden" || global.kind === "forbidden") {
+    return { token: key, url: listenUrl(language) } satisfies LiveSpeechGrant;
+  }
+  return yield* new LiveSpeechError({ reason: "rejected" });
 });

@@ -1176,6 +1176,7 @@
 
 /* One switch for the right side; terminal and details live inside it. */
 [aria-label="Toggle thread details panel"],
-[aria-label="Toggle terminal drawer"] {
+[aria-label="Toggle terminal drawer"],
+[data-provider-initials-badge] {
   display: none !important;
 }
