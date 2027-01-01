@@ -474,6 +474,7 @@ interface SidebarThreadPartitionInput {
   // precise snooze-wake tick and the inbox tracker's expiry version are inputs:
   // a new key repartitions without waking the root on every wall-clock minute.
   readonly clockKey: string;
+  readonly threadLastVisitedAtById: Readonly<Record<string, string>>;
 }
 
 const EMPTY_ORDER_KEYS: ReadonlyMap<string, string | null> = new Map();
@@ -616,6 +617,7 @@ function useSidebarThreads(input: {
   // Shared with the old per-project sidebar, so folders keep their open state.
   const projectExpandedById = useUiStateStore((store) => store.projectExpandedById);
   const setProjectExpanded = useUiStateStore((store) => store.setProjectExpanded);
+  const threadLastVisitedAtById = useUiStateStore((store) => store.threadLastVisitedAtById);
   const [showAllFolderKeys, setShowAllFolderKeys] = useState<ReadonlySet<string>>(() => new Set());
   const [settledTail, setSettledTail] = useState({
     scopeKey: projectScopeKey,
@@ -640,6 +642,7 @@ function useSidebarThreads(input: {
     workingShelfEnabled,
     sortActiveBySend: folderGroups !== null,
     clockKey: `${snoozeWakeClock}:${inboxReturnsVersion}`,
+    threadLastVisitedAtById,
   });
 
   const { pinnedThreads, activeThreads, workingThreads, snoozedThreads, settledThreads } =
@@ -725,6 +728,7 @@ function useSidebarThreads(input: {
   }
   return {
     ...partition,
+    threadLastVisitedAtById,
     workingShelfEnabled,
     threads,
     searchableThreads:
@@ -864,7 +868,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     draggableThreadKeys,
     activeThreads:
       optimisticDrop?.section !== "active" || optimisticDrop.order === null
-        ? sortByStatusGroup(partition.activeThreads)
+        ? sortByStatusGroup(partition.activeThreads, input.threadLastVisitedAtById)
         : orderItemsByPreferredIds({
             items: partition.activeThreads,
             preferredIds: optimisticDrop.order,
@@ -1543,6 +1547,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     sectionByThreadKey,
     pinnedKeys,
     activeKeys,
+    threadLastVisitedAtById,
   } = useSidebarThreads({
     projectScopeKey,
     scopedProjectKeys,
@@ -4397,7 +4402,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         if (!item.hidden) {
                           const thread = threadByKey.get(item.key)!;
                           if (item.section === "active") {
-                            const group = statusGroupOf(thread);
+                            const group = statusGroupOf(thread, threadLastVisitedAtById[item.key]);
                             if (group !== lastStatusGroup) {
                               lastStatusGroup = group;
                               items.push(
@@ -4407,8 +4412,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                   collapsed={collapsedGroups.includes(group)}
                                   onToggle={() => toggleStatusGroup(group)}
                                   count={
-                                    activeThreads.filter((entry) => statusGroupOf(entry) === group)
-                                      .length
+                                    activeThreads.filter(
+                                      (entry) =>
+                                        statusGroupOf(
+                                          entry,
+                                          threadLastVisitedAtById[threadShellKey(entry)],
+                                        ) === group,
+                                    ).length
                                   }
                                 />,
                               );

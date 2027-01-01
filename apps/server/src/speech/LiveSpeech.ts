@@ -19,9 +19,12 @@ type GrantOutcome =
   | { readonly kind: "forbidden" }
   | { readonly kind: "failed" };
 
-/** Audio goes from the client straight to Deepgram's EU host and is not used for training. */
-const listenUrl = (language: string) =>
-  `wss://api.eu.deepgram.com/v1/listen?${new URLSearchParams({
+/** Audio goes from the client straight to Deepgram's EU host first and is not used for training. */
+const listenUrl = (
+  language: string,
+  host: "api.eu.deepgram.com" | "api.deepgram.com" = "api.eu.deepgram.com",
+) =>
+  `wss://${host}/v1/listen?${new URLSearchParams({
     model: "nova-3",
     language,
     interim_results: "true",
@@ -65,14 +68,26 @@ export const grantLiveSpeech = Effect.fn("LiveSpeech.grant")(function* (language
 
   const eu = yield* requestGrant(GRANT_URLS[0]!);
   if (eu.kind === "jwt") {
-    return { token: eu.token, url: listenUrl(language) } satisfies LiveSpeechGrant;
+    return {
+      token: eu.token,
+      url: listenUrl(language, "api.eu.deepgram.com"),
+    } satisfies LiveSpeechGrant;
   }
   const global = yield* requestGrant(GRANT_URLS[1]!);
   if (global.kind === "jwt") {
-    return { token: global.token, url: listenUrl(language) } satisfies LiveSpeechGrant;
+    return {
+      token: global.token,
+      url: listenUrl(language, "api.deepgram.com"),
+    } satisfies LiveSpeechGrant;
   }
   if (eu.kind === "forbidden" || global.kind === "forbidden") {
-    return { token: key, url: listenUrl(language) } satisfies LiveSpeechGrant;
+    return {
+      token: key,
+      url: listenUrl(
+        language,
+        eu.kind === "forbidden" ? "api.eu.deepgram.com" : "api.deepgram.com",
+      ),
+    } satisfies LiveSpeechGrant;
   }
   return yield* new LiveSpeechError({ reason: "rejected" });
 });

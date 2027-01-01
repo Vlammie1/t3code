@@ -248,9 +248,13 @@ export function WorkspaceTitlebarControls(props: {
     // The header's toggle was just removed, so slide this one in from where it sat.
     const headerRight = panel.getBoundingClientRect().left - THREAD_PANEL_HEADER_INSET_PX;
     const offset = headerRight - toggle.getBoundingClientRect().right;
+    const easing =
+      getComputedStyle(panel)
+        .transitionTimingFunction.split(/,(?![^(]*\))/)[0]
+        ?.trim() || "ease-out";
     const animation = toggle.animate(
       [{ transform: `translateX(${offset}px)` }, { transform: "none" }],
-      { ...timing, easing: getComputedStyle(panel).transitionTimingFunction },
+      { ...timing, easing },
     );
     return () => animation.cancel();
   }, [rightPanelOpen, maximized]);

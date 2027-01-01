@@ -419,7 +419,6 @@ import { useOpenFavoriteEditorShortcut } from "./chat/OpenInPickerShortcut";
 import {
   PanelLayoutControls,
   type PanelLayoutControlsProps,
-  RightPanelMaximizeControl,
   ThreadPanelHeaderControl,
   WorkspaceTitlebarControls,
 } from "./chat/PanelLayoutControls";
@@ -1353,25 +1352,56 @@ export default function ChatView(props: ChatViewProps) {
   const rightPanelOpen = rightPanelState.isOpen;
   const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
     usePanelAnimationSettings();
+  const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const [sidePanelVisibility, setSidePanelVisibility] = useSidePanelVisibility();
+  const sidePanelFits = useMediaQuery(SIDE_PANEL_MEDIA_QUERY);
+  const sidePanelAnimationMs = prefersReducedMotion ? 0 : Math.max(panelAnimationDurationMs, 240);
+  const switchingToOverview =
+    sidePanelFits && isServerThread && !embedded && sidePanelVisibility === "open";
   // `usePanelPresence` keeps the last open value and compares it by identity, so it takes the
   // store's own object. An object built in this render is new each time, and renders forever.
   const rightPanelPresence = usePanelPresence(
     rightPanelOpen && activeThreadRef !== null,
     storedRightPanelState,
-    // The overview takes the closed panel's place at the same width, so nothing slides.
-    false,
+    // Slide smoothly when collapsing to closed, but swap instantly when switching to the overview.
+    !prefersReducedMotion && !switchingToOverview,
     activeThreadKey,
-    panelAnimationDurationMs,
+    sidePanelAnimationMs,
   );
   const rightPanelPresent = rightPanelPresence.present;
-  const [sidePanelVisibility, setSidePanelVisibility] = useSidePanelVisibility();
-  const sidePanelFits = useMediaQuery(SIDE_PANEL_MEDIA_QUERY);
   const sidePanelVisible =
     sidePanelFits &&
     !rightPanelPresent &&
     isServerThread &&
     !embedded &&
     sidePanelVisibility === "open";
+  const sidePanelPresence = usePanelPresence(
+    sidePanelVisible && activeThreadRef !== null,
+    activeThreadRef,
+    // Slide smoothly when collapsing to closed, but swap instantly when switching to a surface tab.
+    !prefersReducedMotion && !rightPanelOpen,
+    activeThreadKey,
+    sidePanelAnimationMs,
+  );
+  const sidePanelPresent = sidePanelPresence.present;
+  const [rightPanelSwap, setRightPanelSwap] = useState(() => ({
+    rightOpen: rightPanelOpen,
+    sideVisible: sidePanelVisible,
+    swapped: false,
+  }));
+  if (
+    rightPanelSwap.rightOpen !== rightPanelOpen ||
+    rightPanelSwap.sideVisible !== sidePanelVisible
+  ) {
+    const swapped =
+      (rightPanelSwap.rightOpen && !rightPanelOpen && sidePanelVisible) ||
+      (rightPanelSwap.sideVisible && !sidePanelVisible && rightPanelOpen);
+    setRightPanelSwap({
+      rightOpen: rightPanelOpen,
+      sideVisible: sidePanelVisible,
+      swapped,
+    });
+  }
   const rightPanelControlsInPanel =
     shouldUsePlanSidebarSheet && rightPanelPresent && rightPanelOpen;
   const rightPanelControlsAtRoot = rightPanelPresent && !shouldUsePlanSidebarSheet;
@@ -4212,7 +4242,7 @@ export default function ChatView(props: ChatViewProps) {
   const threadPanelHeaderControl = <ThreadPanelHeaderControl {...panelToggleControlProps} />;
   const panelLayoutControls = (
     <WorkspaceTitlebarControls
-      showMaximizeControl={!shouldUsePlanSidebarSheet}
+      showMaximizeControl={false}
       rightPanelOpen={rightPanelOpen}
       animationsActive={panelAnimationsActive}
       maximized={rightPanelMaximized}
@@ -5039,8 +5069,10 @@ export default function ChatView(props: ChatViewProps) {
         ) : null}
       </div>
 
-      {sidePanelVisible && activeThreadRef ? (
+      {sidePanelPresent && activeThreadRef ? (
         <SidePanel
+          open={sidePanelVisible}
+          swapped={rightPanelSwap.swapped}
           threadRef={activeThreadRef}
           workspaceRoot={activeWorkspaceRoot}
           summaries={turnDiffSummaries}
@@ -5069,19 +5101,13 @@ export default function ChatView(props: ChatViewProps) {
           sheetAnimationDurationMs={panelAnimationsActive ? panelAnimationDurationMs : 0}
           onCloseSheet={closePreviewPanelStable}
           open={rightPanelOpen}
+          swapped={rightPanelSwap.swapped}
           keybindings={keybindings}
           getShortcutContext={getShortcutContextStable}
           maximized={rightPanelMaximized}
           layoutControls={
             rightPanelOpen ? (
-              <div className="mr-px flex items-center gap-1">
-                <RightPanelMaximizeControl
-                  maximized={rightPanelMaximized}
-                  onToggle={toggleRightPanelMaximizedStable}
-                  shortcutLabel={rightPanelMaximizeShortcutLabel}
-                />
-                {panelToggleControls}
-              </div>
+              <div className="mr-px flex items-center gap-1">{panelToggleControls}</div>
             ) : null
           }
           surfaces={renderedRightPanelSurfaces}

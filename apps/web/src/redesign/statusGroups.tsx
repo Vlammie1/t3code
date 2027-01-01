@@ -1,4 +1,6 @@
+import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { hasUnseenRunFailure } from "@t3tools/client-runtime/state/thread-settled";
 import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
 import { useGT } from "gt-react";
 import * as Schema from "effect/Schema";
@@ -9,6 +11,7 @@ import {
   MessageCircleQuestionIcon,
 } from "lucide-react";
 
+import { resolveThreadLastVisitedAt } from "../components/Sidebar.logic";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 
 export type StatusGroup = "active" | "attention" | "finished";
@@ -32,8 +35,27 @@ export function useCollapsedStatusGroups() {
 
 const RUNNING = new Set(["preparing", "queued", "starting", "running", "waiting", "idle"]);
 
+function hasUnseenFailure(
+  thread: EnvironmentThreadShell,
+  lastVisitedAt: string | null | undefined,
+): boolean {
+  if (thread.runtime?.status !== "failed") return false;
+  if (thread.latestRun?.status === "failed") {
+    return hasUnseenRunFailure({ latestRun: thread.latestRun, lastVisitedAt });
+  }
+  // Runtime failures without a failed run (e.g. compaction or usage limit) settle once visited.
+  if (!lastVisitedAt) return true;
+  const failedAtMs = Date.parse(thread.latestRun?.completedAt ?? thread.runtime.updatedAt);
+  const visitedAtMs = Date.parse(lastVisitedAt);
+  if (Number.isNaN(failedAtMs) || Number.isNaN(visitedAtMs)) return false;
+  return failedAtMs > visitedAtMs;
+}
+
 /** What runs, what waits for the user, and what is done and seen. */
-export function statusGroupOf(thread: EnvironmentThreadShell): StatusGroup {
+export function statusGroupOf(
+  thread: EnvironmentThreadShell,
+  localLastVisitedAt?: string,
+): StatusGroup {
   if (
     thread.hasPendingApprovals ||
     thread.hasPendingUserInput ||
@@ -43,7 +65,9 @@ export function statusGroupOf(thread: EnvironmentThreadShell): StatusGroup {
     return "attention";
   }
   if (thread.runtime !== null && RUNNING.has(thread.runtime.status)) return "active";
-  return thread.runtime?.status === "failed" || hasUnseenCompletion(thread)
+  const lastVisitedAt = resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt);
+  return hasUnseenFailure(thread, lastVisitedAt) ||
+    hasUnseenCompletion({ ...thread, lastVisitedAt })
     ? "attention"
     : "finished";
 }
@@ -51,8 +75,13 @@ export function statusGroupOf(thread: EnvironmentThreadShell): StatusGroup {
 /** Stable: chats keep their own order inside a group. */
 export function sortByStatusGroup(
   threads: readonly EnvironmentThreadShell[],
+  localLastVisitedAtById?: Readonly<Record<string, string>>,
 ): readonly EnvironmentThreadShell[] {
-  return ORDER.flatMap((group) => threads.filter((thread) => statusGroupOf(thread) === group));
+  const localOf = (thread: EnvironmentThreadShell) =>
+    localLastVisitedAtById?.[scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))];
+  return ORDER.flatMap((group) =>
+    threads.filter((thread) => statusGroupOf(thread, localOf(thread)) === group),
+  );
 }
 
 export function StatusGroupHeader(props: {

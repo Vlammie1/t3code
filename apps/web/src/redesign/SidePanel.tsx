@@ -1,7 +1,7 @@
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT } from "gt-react";
 import { FileDiffIcon, FileTextIcon, GitBranchIcon, LayersIcon } from "lucide-react";
-import { useDeferredValue, type CSSProperties, type ReactNode } from "react";
+import { useDeferredValue, useState, type CSSProperties, type ReactNode } from "react";
 
 import { SessionImagesPanel } from "../components/images/SessionImagesPanel";
 import { collectSessionImages } from "../components/images/sessionImages";
@@ -53,6 +53,8 @@ function Section(props: { title: string; count?: number; children: ReactNode }) 
 
 /** The third panel while no surface is open: this chat's images, files and facts. */
 export function SidePanel(props: {
+  open?: boolean;
+  swapped?: boolean;
   threadRef: ScopedThreadRef;
   workspaceRoot: string | undefined;
   summaries: ReadonlyArray<TurnDiffSummary>;
@@ -66,70 +68,102 @@ export function SidePanel(props: {
   onExpandImage: (preview: ExpandedImagePreview) => void;
 }) {
   const gt = useGT();
+  const open = props.open ?? true;
   const images = useSessionImages(props.threadRef, props.workspaceRoot);
   const files = changedFiles(props.summaries);
   const { width, handlers, observeRow } = usePreviewPanelInlineSize({
     widthStorageKey: props.widthStorageKey,
     defaultWidth: SIDE_PANEL_DEFAULT_WIDTH,
   });
+  const [widthTransition, setWidthTransition] = useState(() => ({
+    open,
+    width,
+    enabled: true,
+  }));
+  if (widthTransition.open !== open || widthTransition.width !== width) {
+    setWidthTransition({
+      open,
+      width,
+      enabled: widthTransition.open !== open,
+    });
+  }
+  const suppressWidthTransition = !widthTransition.enabled;
   return (
     <aside
       ref={observeRow}
       className="side-panel"
-      style={{ [RESIZABLE_WIDTH_PROPERTY]: `${width}px` } as CSSProperties}
+      data-panel-open={open ? "true" : "false"}
+      data-panel-swapped={props.swapped ? "true" : undefined}
+      inert={!open || undefined}
+      style={
+        {
+          [RESIZABLE_WIDTH_PROPERTY]: `${width}px`,
+          width: open ? `var(${RESIZABLE_WIDTH_PROPERTY})` : "0px",
+          transitionDuration: suppressWidthTransition ? "0ms" : undefined,
+        } as CSSProperties
+      }
       aria-label={gt`Chat overview`}
     >
       <span className="side-resize" {...handlers} />
-      {props.tabs}
-      <div className="side-body">
-        {images.length > 0 ? (
-          <div className="side-images">
-            <SessionImagesPanel
-              environmentId={props.threadRef.environmentId}
-              images={images}
-              workspaceRoot={props.workspaceRoot}
-              onExpand={props.onExpandImage}
-            />
+      <div className="side-panel-clip">
+        <div
+          className="side-panel-inner"
+          style={{ width: `calc(var(${RESIZABLE_WIDTH_PROPERTY}) - 2px)` }}
+        >
+          {props.tabs}
+          <div className="side-body">
+            {images.length > 0 ? (
+              <div className="side-images">
+                <SessionImagesPanel
+                  environmentId={props.threadRef.environmentId}
+                  images={images}
+                  workspaceRoot={props.workspaceRoot}
+                  onExpand={props.onExpandImage}
+                />
+              </div>
+            ) : (
+              <Section title={gt`Images`}>
+                <p>{gt`Images the agent opens and images you send show up here.`}</p>
+              </Section>
+            )}
+            <Section title={gt`Changed files`} count={files.length}>
+              {files.length === 0 ? <p>{gt`No files changed yet`}</p> : null}
+              {files.slice(0, 12).map((file) => (
+                <button key={file.path} type="button" onClick={props.onChanges}>
+                  <FileTextIcon />
+                  <span>{file.path.split(/[\\/]/).at(-1)}</span>
+                  <b>+{file.additions}</b>
+                  <u>−{file.deletions}</u>
+                </button>
+              ))}
+              {files.length > 12 ? (
+                <button type="button" onClick={props.onChanges}>
+                  <span>{gt`Show all ${{ count: files.length }} files`}</span>
+                </button>
+              ) : null}
+            </Section>
+            <Section title={gt`This chat`}>
+              {props.branch ? (
+                <div>
+                  <GitBranchIcon />
+                  <span>{props.branch}</span>
+                </div>
+              ) : null}
+              <div>
+                <LayersIcon />
+                <span>{gt`Context used`}</span>
+                <em>
+                  {props.contextPercent === null ? "0%" : `${Math.round(props.contextPercent)}%`}
+                </em>
+              </div>
+              <div>
+                <FileDiffIcon />
+                <span>{gt`Turns with changes`}</span>
+                <em>{props.turnCount}</em>
+              </div>
+            </Section>
           </div>
-        ) : (
-          <Section title={gt`Images`}>
-            <p>{gt`Images the agent opens and images you send show up here.`}</p>
-          </Section>
-        )}
-        <Section title={gt`Changed files`} count={files.length}>
-          {files.length === 0 ? <p>{gt`No files changed yet`}</p> : null}
-          {files.slice(0, 12).map((file) => (
-            <button key={file.path} type="button" onClick={props.onChanges}>
-              <FileTextIcon />
-              <span>{file.path.split(/[\\/]/).at(-1)}</span>
-              <b>+{file.additions}</b>
-              <u>−{file.deletions}</u>
-            </button>
-          ))}
-          {files.length > 12 ? (
-            <button type="button" onClick={props.onChanges}>
-              <span>{gt`Show all ${{ count: files.length }} files`}</span>
-            </button>
-          ) : null}
-        </Section>
-        <Section title={gt`This chat`}>
-          {props.branch ? (
-            <div>
-              <GitBranchIcon />
-              <span>{props.branch}</span>
-            </div>
-          ) : null}
-          <div>
-            <LayersIcon />
-            <span>{gt`Context used`}</span>
-            <em>{props.contextPercent === null ? "0%" : `${Math.round(props.contextPercent)}%`}</em>
-          </div>
-          <div>
-            <FileDiffIcon />
-            <span>{gt`Turns with changes`}</span>
-            <em>{props.turnCount}</em>
-          </div>
-        </Section>
+        </div>
       </div>
     </aside>
   );

@@ -5,7 +5,7 @@ import type { RightPanelSurface } from "../rightPanelStore";
 
 /** Below this width the third panel has no room beside the chat. */
 export const SIDE_PANEL_MEDIA_QUERY = "(min-width: 1180px)";
-export const SIDE_PANEL_DEFAULT_WIDTH = 400;
+export const SIDE_PANEL_DEFAULT_WIDTH = 440;
 
 export type SideTab = "images" | "files" | "browser" | "changes" | "terminal" | "other";
 

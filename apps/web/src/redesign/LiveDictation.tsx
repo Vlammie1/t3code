@@ -12,27 +12,9 @@ import { shellEnvironment } from "../state/shell";
 import { useAtomCommand } from "../state/use-atom-command";
 
 const MAX_MS = 5 * 60_000;
+const SOCKET_CONNECT_TIMEOUT_MS = 10_000;
 const BAR_MS = 60;
 const BARS = 64;
-
-// Raw 16-bit PCM: MediaRecorder's containers cannot be read live in every browser.
-const WORKLET = `
-class PcmTap extends AudioWorkletProcessor {
-  process(inputs) {
-    const channel = inputs[0] && inputs[0][0];
-    if (channel) {
-      const out = new Int16Array(channel.length);
-      for (let i = 0; i < channel.length; i++) {
-        const sample = Math.max(-1, Math.min(1, channel[i]));
-        out[i] = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
-      }
-      this.port.postMessage(out.buffer, [out.buffer]);
-    }
-    return true;
-  }
-}
-registerProcessor("pcm-tap", PcmTap);
-`;
 
 interface Session {
   socket: WebSocket | null;
@@ -46,10 +28,30 @@ function connectSocket(url: string, protocol: [string, string]): Promise<WebSock
     // Browsers cannot set headers on a socket, so the token travels as its subprotocol.
     const socket = new WebSocket(url, protocol);
     socket.binaryType = "arraybuffer";
-    socket.addEventListener("open", () => resolve(socket), { once: true });
-    socket.addEventListener("error", () => reject(new Error("Deepgram refused the connection.")), {
-      once: true,
-    });
+    let settled = false;
+    const finish = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      fn();
+    };
+    const timer = window.setTimeout(() => {
+      finish(() => {
+        if (socket.readyState <= WebSocket.OPEN) socket.close();
+        reject(new Error("Timed out connecting to Deepgram."));
+      });
+    }, SOCKET_CONNECT_TIMEOUT_MS);
+    socket.addEventListener("open", () => finish(() => resolve(socket)), { once: true });
+    socket.addEventListener(
+      "error",
+      () => finish(() => reject(new Error("Deepgram refused the connection."))),
+      { once: true },
+    );
+    socket.addEventListener(
+      "close",
+      () => finish(() => reject(new Error("Deepgram closed the connection."))),
+      { once: true },
+    );
   });
 }
 
@@ -69,11 +71,16 @@ async function openSocket(grant: LiveSpeechGrant, sampleRate: number): Promise<W
 
 function readResult(data: unknown): { text: string; final: boolean } | null {
   if (typeof data !== "string") return null;
-  const message = JSON.parse(data) as {
+  let message: {
     type?: string;
     is_final?: boolean;
     channel?: { alternatives?: ReadonlyArray<{ transcript?: string }> };
   };
+  try {
+    message = JSON.parse(data) as typeof message;
+  } catch {
+    return null;
+  }
   if (message.type !== "Results") return null;
   return {
     text: message.channel?.alternatives?.[0]?.transcript ?? "",
@@ -130,54 +137,67 @@ export function LiveDictation(props: {
       close();
       toastManager.add({ type: "error", title: gt`Dictation did not start`, description });
     };
-    const language = navigator.language.toLowerCase().startsWith("nl") ? "nl" : "multi";
-    const [stream, granted] = await Promise.all([
-      navigator.mediaDevices
-        .getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
-        .catch(() => null),
-      grant({ environmentId: props.environmentId, input: { language } }),
-    ]);
-    current.stream = stream;
-    if (session.current !== current) {
-      stream?.getTracks().forEach((track) => track.stop());
-      return;
+    try {
+      const language = navigator.language.toLowerCase().startsWith("nl") ? "nl" : "multi";
+      const [stream, granted] = await Promise.all([
+        navigator.mediaDevices
+          .getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+          .catch(() => null),
+        grant({ environmentId: props.environmentId, input: { language } }),
+      ]);
+      current.stream = stream;
+      if (session.current !== current) {
+        stream?.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      if (stream === null) return fail(gt`Allow the microphone for T3 Code and try again.`);
+      if (granted._tag === "Failure") {
+        const error = squashAtomCommandFailure(granted);
+        return fail(error instanceof Error ? error.message : gt`An error occurred.`);
+      }
+      const audio = new AudioContext();
+      current.audio = audio;
+      if (audio.state === "suspended") {
+        await audio.resume();
+      }
+      const socket = await openSocket(granted.value, audio.sampleRate).catch((error) => {
+        fail(
+          error instanceof Error && error.message
+            ? error.message
+            : gt`Deepgram refused the connection.`,
+        );
+        return null;
+      });
+      if (socket === null) return;
+      if (session.current !== current) return socket.close();
+      current.socket = socket;
+      socket.addEventListener("message", (event) => {
+        const result = readResult(event.data);
+        if (result === null) return;
+        if (result.final) {
+          if (result.text !== "") addText(`${result.text} `);
+          setInterim("");
+        } else setInterim(result.text);
+      });
+      socket.addEventListener("close", closeStable, { once: true });
+      const workletUrl = new URL("/pcm-tap.js", window.location.origin).href;
+      await audio.audioWorklet.addModule(workletUrl);
+      if (session.current !== current) return;
+      const source = audio.createMediaStreamSource(stream);
+      const tap = new AudioWorkletNode(audio, "pcm-tap");
+      tap.port.onmessage = (event: MessageEvent<ArrayBuffer>) => {
+        if (socket.readyState === WebSocket.OPEN) socket.send(event.data);
+      };
+      const meter = audio.createAnalyser();
+      meter.fftSize = 512;
+      source.connect(tap);
+      source.connect(meter);
+      analyser.current = meter;
+      current.stop = window.setTimeout(() => finish(), MAX_MS);
+      setPhase("listening");
+    } catch (error) {
+      fail(error instanceof Error && error.message ? error.message : gt`An error occurred.`);
     }
-    if (stream === null) return fail(gt`Allow the microphone for T3 Code and try again.`);
-    if (granted._tag === "Failure") {
-      const error = squashAtomCommandFailure(granted);
-      return fail(error instanceof Error ? error.message : gt`An error occurred.`);
-    }
-    const audio = new AudioContext();
-    current.audio = audio;
-    const socket = await openSocket(granted.value, audio.sampleRate).catch(() => null);
-    if (socket === null) return fail(gt`Deepgram refused the connection.`);
-    if (session.current !== current) return socket.close();
-    current.socket = socket;
-    socket.addEventListener("message", (event) => {
-      const result = readResult(event.data);
-      if (result === null) return;
-      if (result.final) {
-        if (result.text !== "") addText(`${result.text} `);
-        setInterim("");
-      } else setInterim(result.text);
-    });
-    socket.addEventListener("close", closeStable, { once: true });
-    const module = URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" }));
-    await audio.audioWorklet.addModule(module);
-    URL.revokeObjectURL(module);
-    if (session.current !== current) return;
-    const source = audio.createMediaStreamSource(stream);
-    const tap = new AudioWorkletNode(audio, "pcm-tap");
-    tap.port.onmessage = (event: MessageEvent<ArrayBuffer>) => {
-      if (socket.readyState === WebSocket.OPEN) socket.send(event.data);
-    };
-    const meter = audio.createAnalyser();
-    meter.fftSize = 512;
-    source.connect(tap);
-    source.connect(meter);
-    analyser.current = meter;
-    current.stop = window.setTimeout(() => finish(), MAX_MS);
-    setPhase("listening");
   };
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases the microphone when the composer goes away.

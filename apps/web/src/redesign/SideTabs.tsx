@@ -19,44 +19,59 @@ export function SideTabs(props: {
 }) {
   const gt = useGT();
   const { active, onSelect } = props;
-  const tab = (id: SideTab) => ({
+  const tab = (id: SideTab, label: string) => ({
     type: "button" as const,
+    "aria-label": label,
+    title: label,
     "aria-pressed": active === id,
     "data-active": active === id || undefined,
     onClick: () => onSelect(id),
   });
   const more = active === "changes" || active === "terminal";
+  const imagesLabel = gt`Images`;
+  const filesLabel = gt`Files`;
+  const browserLabel = gt`Browser`;
+  const changesLabel = gt`Changes`;
+  const terminalLabel = gt`Terminal`;
   return (
     <div className="side-tabs">
-      <button {...tab("images")}>
+      <button {...tab("images", imagesLabel)}>
         <ImageIcon />
-        {gt`Images`}
+        <span>{imagesLabel}</span>
       </button>
-      <button {...tab("files")}>
+      <button {...tab("files", filesLabel)}>
         <FolderIcon />
-        {gt`Files`}
+        <span>{filesLabel}</span>
       </button>
-      <button {...tab("browser")} disabled={!props.browserAvailable}>
+      <button {...tab("browser", browserLabel)} disabled={!props.browserAvailable}>
         <GlobeIcon />
-        {gt`Browser`}
+        <span>{browserLabel}</span>
       </button>
       <Menu>
         <MenuTrigger
           render={
-            <button type="button" aria-label={gt`More`} data-active={more ? true : undefined} />
+            <button
+              type="button"
+              aria-label={more ? (active === "changes" ? changesLabel : terminalLabel) : gt`More`}
+              data-active={more ? true : undefined}
+            />
           }
         >
-          {active === "changes" ? gt`Changes` : active === "terminal" ? gt`Terminal` : null}
+          {active === "changes" ? (
+            <span>{changesLabel}</span>
+          ) : active === "terminal" ? (
+            <span>{terminalLabel}</span>
+          ) : null}
           <ChevronDownIcon />
         </MenuTrigger>
         <MenuPopup align="end">
           <MenuItem onClick={() => onSelect("changes")}>
             <FileDiffIcon />
-            {gt`Changes`}
+            {changesLabel}
           </MenuItem>
           <MenuItem onClick={() => onSelect("terminal")}>
             <TerminalIcon />
-            {gt`Terminal`}
+            {terminalLabel}
           </MenuItem>
         </MenuPopup>
       </Menu>

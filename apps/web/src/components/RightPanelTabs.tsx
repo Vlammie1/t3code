@@ -107,6 +107,7 @@ import {
 import { useEnvironmentQuery } from "~/state/query";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 
+import { sideTabOf } from "../redesign/sidePanelState";
 import { PreviewPanelShell, type PreviewPanelMode } from "./preview/PreviewPanelShell";
 import { FaviconImage } from "./preview/PreviewFaviconIcon";
 import { previewBridge } from "./preview/previewBridge";
@@ -132,6 +133,7 @@ export interface RightPanelTabsProps {
   mode: PreviewPanelMode;
   maximized?: boolean;
   open?: boolean;
+  swapped?: boolean;
   restoreFocusOnUnmount?: (origin: HTMLElement | null) => HTMLElement | null;
   keybindings: ResolvedKeybindingsConfig;
   getShortcutContext: () => ShortcutMatchContext;
@@ -1727,6 +1729,11 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     };
   };
 
+  const focusedSideTab = focusedSurface ? sideTabOf(focusedSurface) : null;
+  const sameKindSurfaceCount = focusedSideTab
+    ? props.surfaces.filter((surface) => sideTabOf(surface) === focusedSideTab).length
+    : props.surfaces.length;
+
   return (
     <PreviewPanelShell
       workspaceArea
@@ -1746,6 +1753,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       mode={props.mode}
       {...(props.maximized !== undefined ? { maximized: props.maximized } : {})}
       {...(props.open !== undefined ? { open: props.open } : {})}
+      {...(props.swapped !== undefined ? { swapped: props.swapped } : {})}
       {...(props.restoreFocusOnUnmount
         ? { restoreFocusOnUnmount: props.restoreFocusOnUnmount }
         : {})}
@@ -1769,13 +1777,20 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         </div>
       ) : null}
       <div
-        hidden={Boolean(props.header) && props.surfaces.length < 2}
+        hidden={Boolean(props.header) && sameKindSurfaceCount < 2}
         className={cn(
           "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pl-2",
-          props.mode === "inline" && !props.layoutControls ? "pr-28" : "pr-3",
-          ownsDesktopTitleBar && "drag-region",
-          ownsDesktopTitleBar && "wco:pr-(--workspace-native-controls-inset)",
-          props.mode === "inline" && props.maximized && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
+          props.header
+            ? "pr-3"
+            : props.mode === "inline" && !props.layoutControls
+              ? "pr-28"
+              : "pr-3",
+          !props.header && ownsDesktopTitleBar && "drag-region",
+          !props.header && ownsDesktopTitleBar && "wco:pr-(--workspace-native-controls-inset)",
+          !props.header &&
+            props.mode === "inline" &&
+            props.maximized &&
+            COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
         )}
         data-right-panel-tabbar
       >

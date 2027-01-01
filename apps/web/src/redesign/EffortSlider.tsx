@@ -1,5 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from "react";
 
+import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 
 const CELL = 5;
@@ -139,7 +140,11 @@ export function EffortSlider(props: {
         }
       },
     };
+    const stopObserving = observeResize(canvas, () => {
+      if (position >= 0 && frame === 0) paint(0);
+    });
     return () => {
+      stopObserving();
       cancelAnimationFrame(frame);
       engine.current = null;
     };
@@ -174,8 +179,8 @@ export function EffortSlider(props: {
   };
 
   return (
-    <div className="flex flex-col gap-2 px-2 pt-1.5 pb-2">
-      <div key={props.value} className="effort-level text-base font-semibold text-foreground">
+    <div className="flex flex-col gap-1.5 px-1 pt-0.5 pb-1">
+      <div key={props.value} className="effort-level text-sm font-semibold text-foreground">
         {levels[index]?.label}
       </div>
       <div

@@ -642,13 +642,12 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
             {isMenuOpen && <OpenPopupRegistration />}
             <DockedPickerContext value={{ modelLabel: triggerTitle }}>
               <div className="flex max-h-(--available-height) max-w-(--available-width) flex-col [--transform-origin:initial]">
-                {/* One fixed height, so a model with more options never resizes the popup. Short
-                  windows shrink it and keep the footer. */}
-                <div className="flex h-86.5 min-h-0 [--available-height:initial] [--available-width:initial] max-sm:h-auto max-sm:flex-col">
-                  {picker}
+                {/* Fixed width and stacked reasoning section below models so sliding effort never jumps the popup. */}
+                <div className="flex w-screen max-w-90 min-h-0 flex-col [--available-height:initial] [--available-width:initial] max-sm:w-full max-sm:max-w-none">
+                  <div className="flex h-64 min-h-0 shrink-0 max-sm:h-56">{picker}</div>
                   <div
                     data-model-picker-effort
-                    className="flex min-h-0 w-48 flex-col sm:shrink-0 border-l border-border/70 bg-muted/40 max-sm:h-64 max-sm:w-full max-sm:border-t max-sm:border-l-0"
+                    className="flex min-h-0 w-full shrink-0 flex-col border-t border-border/70 bg-muted/40"
                     onKeyDown={(event) => {
                       if (
                         event.key !== "ArrowLeft" ||
